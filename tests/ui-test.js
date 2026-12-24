@@ -48,6 +48,15 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   const stamp = await page.evaluate(() => partialText({ partial_date: '2026-12-24', fetched_at: '2026-12-24T13:56:00Z' }));
   assert.equal(stamp, '24 ธันวาคม 2569 ณ เวลา 20:56 น.');
   console.log('ok หน้าแรกเป็นภาพรวมพร้อมอินโฟกราฟิก');
+  for (const width of [1440, 390]) {
+    const shotPage = (await open(false, width)).page;
+    const [download] = await Promise.all([shotPage.waitForEvent('download'), shotPage.click('.ig-png')]);
+    const png = fs.readFileSync(await download.path());
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [3840, 2160], 'รูปที่บันทึกต้องเป็น 16:9');
+    assert.equal(await shotPage.locator('.ig-export').count(), 0, 'หน้าเว็บจริงต้องไม่เปลี่ยน');
+    if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, 'export-' + width + '.png'), png);
+  }
+  console.log('ok บันทึกรูปเป็น 16:9 ทั้งจอกว้างและมือถือ');
   await page.evaluate(() => { location.hash = 'perf/calendar'; render(); });
   assert.equal(await page.locator('table.heat tfoot td.sumcol').innerText(), active.toLocaleString('th-TH'));
   assert.equal(await page.locator('table.heat tbody tr').count(), 12);
