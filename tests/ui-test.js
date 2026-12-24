@@ -57,6 +57,55 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, 'export-' + width + '.png'), png);
   }
   console.log('ok บันทึกรูปเป็น 16:9 ทั้งจอกว้างและมือถือ');
+  for (const width of [1440, 390]) {
+    const tp = (await open(false, width)).page;
+    const hashes = await tp.evaluate(() => TABS.flatMap((t) => t.pages.map((p) => t.id + '/' + p.id)));
+    const seen = {};
+    for (const hash of hashes) {
+      await tp.evaluate((h) => { location.hash = h; render(); }, hash);
+      const bars = await tp.evaluate(() => [...document.querySelectorAll('#content button')].filter((b) => /Excel|CSV|คัดลอก/.test(b.textContent) && !b.closest('.ig-grid')).map((b) => b.parentNode).filter((x, i, a) => a.indexOf(x) === i).length);
+      await tp.waitForFunction((n) => document.querySelectorAll('#content .tp-png').length === n, bars);
+      const kinds = await tp.evaluate(() => [...document.querySelectorAll('#content .tp-png')].map((b) => b.parentNode.className));
+      for (let i = 0; i < kinds.length; i++) {
+        const key = hash.replace(/\W+/g, '-') + '-' + i;
+        if (seen[kinds[i]] >= 3) continue;
+        seen[kinds[i]] = (seen[kinds[i]] || 0) + 1;
+        const [download] = await Promise.all([tp.waitForEvent('download'), tp.locator('#content .tp-png').nth(i).click()]);
+        const png = fs.readFileSync(await download.path());
+        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [3840, 2160], key);
+        if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, 'tp-' + width + '-' + key + '.png'), png);
+        await tp.waitForFunction(() => !document.querySelector('.tp-sheet') && !document.querySelector('.tp-png:disabled'));
+      }
+    }
+    assert.ok(seen.tools && seen['heat-tools'], JSON.stringify(seen));
+    const long = await tp.evaluate(() => new Promise((done) => {
+      const names = []; const click = HTMLAnchorElement.prototype.click;
+      HTMLAnchorElement.prototype.click = function () { names.push(this.download); };
+      const t = document.createElement('table');
+      t.innerHTML = '<thead><tr><th>ก</th><th>ข</th></tr></thead><tbody>' + '<tr><td>แถว</td><td>1</td></tr>'.repeat(300) + '</tbody>';
+      document.querySelector('#content').appendChild(t);
+      TablePNG.save(t, 'long').then(() => { HTMLAnchorElement.prototype.click = click; t.remove(); done(names); });
+    }));
+    assert.deepEqual(long, ['long-1.png', 'long-2.png']);
+  }
+  {
+    const ex = (await open(false, 1440)).page;
+    await ex.evaluate(() => { location.hash = 'overview/summary'; render(); });
+    const want = await ex.evaluate(() => exportStamp());
+    assert.match(want, /^อัปเดตล่าสุด \d{1,2} (ธันวาคม|มกราคม) 25\d\d \d\d:\d\d น\.$/);
+    const sheets = await ex.evaluate(() => { const got = []; const real = XLSX.writeFile; XLSX.writeFile = (wb) => got.push(XLSX.utils.sheet_to_csv(wb.Sheets.data)); document.querySelectorAll('#content button').forEach((b) => { if (/Excel/.test(b.textContent)) b.click(); }); XLSX.writeFile = real; return got; });
+    assert.ok(sheets.length > 1);
+    sheets.forEach((csv) => assert.equal(csv.split(want).length, 2, 'Excel ต้องมีเวลาอัปเดตหนึ่งครั้ง'));
+    await ex.evaluate(() => { location.hash = 'monitor/month'; render(); });
+    const [file] = await Promise.all([ex.waitForEvent('download'), ex.locator('.heat-tools button', { hasText: 'CSV' }).click()]);
+    assert.ok(fs.readFileSync(await file.path(), 'utf8').includes(want), 'CSV');
+    const copied = await ex.evaluate(async () => { let t = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: (v) => { t = v; return Promise.resolve(); } }, configurable: true }); [...document.querySelectorAll('.heat-tools button')].find((b) => b.textContent === 'คัดลอก').click(); return t; });
+    assert.ok(copied.includes(want), 'คัดลอก');
+    await ex.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    assert.equal(await ex.locator('.tp-print').textContent(), want);
+    console.log('ok ทุกการส่งออกมีเวลาอัปเดตล่าสุด');
+  }
+  console.log('ok ปุ่ม PNG ครบทุกตาราง ได้รูป 16:9 และตารางยาวแบ่งหลายรูป');
   await page.evaluate(() => { location.hash = 'perf/calendar'; render(); });
   assert.equal(await page.locator('table.heat tfoot td.sumcol').innerText(), active.toLocaleString('th-TH'));
   assert.equal(await page.locator('table.heat tbody tr').count(), 12);

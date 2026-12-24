@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพและยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.13.0'
+  version: '1.14.0'
 };
 var DATE_FILTER = true;
 var BASE = 'แม่สะเรียง';
@@ -459,10 +459,10 @@ function calendar(g, data, days, o) {
   [['Excel', function () { xlsx(aoa.map(function (r) { return r.map(function (v) { return v === null ? 'N/A' : HCCore.safeCell(v); }); }), o.name); }],
     ['CSV', function () {
       var a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob(['\ufeff' + csvText(aoa, ',')], { type: 'text/csv' }));
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + csvText(TablePNG.withStamp(aoa), ',')], { type: 'text/csv' }));
       a.download = o.name + '.csv'; a.click(); URL.revokeObjectURL(a.href);
     }],
-    ['คัดลอก', function (b) { navigator.clipboard.writeText(csvText(aoa, '\t')).then(function () { b.textContent = 'คัดลอกแล้ว'; }); }]
+    ['คัดลอก', function (b) { navigator.clipboard.writeText(csvText(TablePNG.withStamp(aoa), '\t')).then(function () { b.textContent = 'คัดลอกแล้ว'; }); }]
   ].forEach(function (x) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'btn ' + (x[0] === 'Excel' ? 'btn-xlsx' : 'btn-soft'); b.textContent = x[0];
