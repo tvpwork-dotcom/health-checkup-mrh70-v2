@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพและยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.8.2'
+  version: '1.8.3'
 };
 var DATE_FILTER = true;
 var BASE = 'แม่สะเรียง';
@@ -229,7 +229,8 @@ function infoCard(el, data) {
     sex: { male: t.male, female: t.female, other: t.other },
     ages: ages,
     table: { title: 'ข้อมูลแยกตามสถานบริการ', columns: columns, rows: rows.map(function (r) { return { name: r.u.name, hospital: r.u.type === 'โรงพยาบาล', cells: shown(r.x) }; }), total: shown(t) },
-    foot: ['ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) สะสม ' + span + ' · ' + GOAL + ' ของประชากร Type 1 + 3 · N/A = ไม่มีข้อมูลในต้นทาง', 'อ้างอิง', 'ข้อมูลกลุ่มเป้าหมาย · แหล่งข้อมูล: ฐานข้อมูล HDC สสจ.มส. พ.ย.2569', 'ข้อมูลผลการดำเนินงาน · แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข', SITE.credit]
+    refs: ['ข้อมูลกลุ่มเป้าหมาย แหล่งข้อมูล: ฐานข้อมูล HDC สสจ.มส. พ.ย.2569', 'ข้อมูลผลการดำเนินงาน จากแหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข'],
+    foot: ['ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) สะสม ' + span + ' · ' + GOAL + ' ของประชากร Type 1 + 3 · N/A = ไม่มีข้อมูลในต้นทาง', SITE.credit]
   }));
   tools.querySelector('.ig-png').onclick = function () { window.HCInfographic.savePng('igShot', 'summary-maesariang-' + ds.dates[last] + '.png'); };
   tools.querySelector('.ig-xlsx').onclick = function () {
