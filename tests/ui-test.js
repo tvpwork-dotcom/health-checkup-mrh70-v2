@@ -33,6 +33,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     for (const tab of tabs) {
       await page.evaluate((h) => { location.hash = h; render(); }, tab);
       assert.ok(await page.locator('#content .card').count(), tab);
+      assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('#content canvas')].filter((c) => !c.closest('.card').querySelector('.analysis')).length), 0, 'กราฟไม่มีบทวิเคราะห์ ' + tab);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'ล้นจอ ' + width + ' ' + tab);
     }
     assert.deepEqual(errors, []);
@@ -62,9 +63,11 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   const off = await open(true, 1440);
   assert.match(await off.page.locator('#content').innerText(), /N\/A/);
   console.log('ok แหล่งข้อมูลล่มขึ้น N/A');
-  if (process.env.SHOTS) for (const [tab, file] of [['overview/summary', 'overview'], ['result/age', 'age'], ['monitor/month', 'month']]) {
+  if (process.env.SHOTS) for (const [tab, file] of [['overview/summary', 'overview'], ['result/district', 'district'], ['result/age', 'age'], ['monitor/range', 'range']]) {
     await page.evaluate((h) => { PICK.from = null; location.hash = h; render(); }, tab);
     await page.waitForTimeout(1200);
+    await page.locator('#content .card canvas').first().scrollIntoViewIfNeeded();
+    await page.waitForTimeout(800);
     await page.screenshot({ path: path.join(process.env.SHOTS, file + '.png') });
   }
   await browser.close(); server.close();

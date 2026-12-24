@@ -78,7 +78,54 @@ var MSCalc = (function (core) {
     return sumAt(e, idx, status);
   }
 
-  return { GRAINS: GRAINS, GOAL_PCT: GOAL_PCT, target: target, goal: goal, fiscal: fiscal, monthLabel: monthLabel, weekStart: weekStart, buckets: buckets,
+  function num(v) { return v.toLocaleString('th-TH', { maximumFractionDigits: 2 }); }
+  function signed(v) { return (v > 0 ? '+' : '') + num(v); }
+  /** บทวิเคราะห์ตามข้อเท็จจริงของข้อมูลชุดหนึ่ง (ไม่มีข้อเสนอแนะ)
+   * o = { unit:'คน'|'%'|'จุด', time: เรียงตามเวลา, cumulative: ค่าสะสม, diff: ส่วนต่างจากฐาน, base: ชื่อฐานในแกน } */
+  function analyze(labels, values, o) {
+    var unit = ' ' + (o.unit || 'คน'), rows = [], out = [];
+    labels.forEach(function (l, i) { if (typeof values[i] === 'number' && isFinite(values[i])) rows.push({ l: l, v: values[i] }); });
+    var missing = labels.length - rows.length;
+    if (!rows.length) return ['ไม่มีข้อมูล (N/A) ทั้ง ' + num(labels.length) + ' รายการ'];
+    var total = rows.reduce(function (s, r) { return s + r.v; }, 0), avg = total / rows.length;
+    var sorted = rows.slice().sort(function (a, b) { return b.v - a.v; });
+    var max = sorted[0], min = sorted[sorted.length - 1];
+    function named(v) {
+      var n = rows.filter(function (r) { return r.v === v; });
+      return n.length > 2 ? num(n.length) + ' รายการ' : n.map(function (r) { return r.l; }).join(', ');
+    }
+    if (o.diff) {
+      var up = rows.filter(function (r) { return r.v > 0; }), down = rows.filter(function (r) { return r.v < 0; });
+      out.push('สูงกว่าฐาน ' + up.length + ' รายการ ต่ำกว่าฐาน ' + down.length + ' รายการ เท่าฐาน ' + (rows.length - up.length - down.length) + ' รายการ');
+      if (max.v !== min.v) out.push('ส่วนต่างมากที่สุด: ' + max.l + ' ' + signed(max.v) + unit + ' น้อยที่สุด: ' + min.l + ' ' + signed(min.v) + unit);
+    } else if (rows.length === 1) {
+      out.push(max.l + ': ' + num(max.v) + unit);
+    } else if (max.v === min.v) {
+      out.push('ทุกรายการที่มีข้อมูลเท่ากันที่ ' + num(max.v) + unit);
+    } else {
+      out.push('สูงสุด: ' + named(max.v) + ' ' + num(max.v) + unit + ' ต่ำสุด: ' + named(min.v) + ' ' + num(min.v) + unit);
+    }
+    if (!o.diff && rows.length > 1) {
+      if (o.time) {
+        var last = rows[rows.length - 1], prev = rows[rows.length - 2];
+        out.push('ล่าสุด ' + last.l + ': ' + num(last.v) + unit + ' เปลี่ยนจาก ' + prev.l + ' ' + signed(Math.round((last.v - prev.v) * 100) / 100) + (o.unit === '%' ? ' จุด' : unit));
+      }
+      if (o.unit === '%') out.push('ค่าเฉลี่ยของรายการที่แสดง (เฉลี่ยอย่างง่าย) ' + num(avg) + unit);
+      else if (!o.cumulative) out.push('รวม ' + num(total) + unit + ' เฉลี่ย ' + num(avg) + unit + (o.time ? ' ต่อช่วง' : ' ต่อรายการ'));
+      var zero = rows.filter(function (r) { return r.v === 0; }).length;
+      if (zero) out.push('มีค่าเป็น 0 จำนวน ' + zero + ' จาก ' + rows.length + ' รายการที่มีข้อมูล');
+    }
+    var b = rows.filter(function (r) { return r.l === o.base; })[0];
+    if (b && rows.length > 1) {
+      var rank = 1 + rows.filter(function (r) { return r.v > b.v; }).length, gap = Math.round((b.v - avg) * 100) / 100;
+      out.push(o.base + ' (ฐาน) ' + num(b.v) + unit + ' อันดับ ' + rank + ' จาก ' + rows.length + ' ' +
+        (gap === 0 ? 'เท่ากับค่าเฉลี่ย' : (gap > 0 ? 'สูงกว่า' : 'ต่ำกว่า') + 'ค่าเฉลี่ย ' + num(Math.abs(gap)) + (o.unit === '%' ? ' จุด' : unit)));
+    }
+    if (missing) out.push('ไม่มีข้อมูล (N/A) ' + missing + ' รายการ');
+    return out;
+  }
+
+  return { analyze: analyze, GRAINS: GRAINS, GOAL_PCT: GOAL_PCT, target: target, goal: goal, fiscal: fiscal, monthLabel: monthLabel, weekStart: weekStart, buckets: buckets,
     autoGrain: autoGrain, periodMonths: periodMonths, sumAt: sumAt, cumAt: cumAt };
 })(typeof HCCore !== 'undefined' ? HCCore : require('./core.js'));
 if (typeof module !== 'undefined' && module.exports) module.exports = MSCalc;

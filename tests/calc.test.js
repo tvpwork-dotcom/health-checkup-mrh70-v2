@@ -31,6 +31,14 @@ test('เป้าหมายดำเนินงาน 30% ของประ
   assert.equal(calc.goal(0), 0);
   assert.equal(calc.goal(null), null);
 });
+test('บทวิเคราะห์ตามข้อเท็จจริง และไม่นับ N/A เป็นศูนย์', () => {
+  const t = calc.analyze(['แม่สะเรียง', 'ปาย', 'สบเมย'], [10, 30, null], { unit: 'คน', base: 'แม่สะเรียง' }).join('\n');
+  assert.match(t, /สูงสุด: ปาย 30 คน ต่ำสุด: แม่สะเรียง 10 คน/);
+  assert.match(t, /รวม 40 คน เฉลี่ย 20 คน/);
+  assert.match(t, /อันดับ 2 จาก 2 ต่ำกว่าค่าเฉลี่ย 10 คน/);
+  assert.match(t, /N\/A\) 1 รายการ/);
+  assert.deepEqual(calc.analyze(['a'], [null], {}), ['ไม่มีข้อมูล (N/A) ทั้ง 1 รายการ']);
+});
 test('ปีงบประมาณ ไตรมาส และการเลือกความละเอียด', () => {
   assert.deepEqual(calc.fiscal('2026-10'), { fy: 2570, q: 1, half: 1 });
   assert.deepEqual(calc.fiscal('2027-09'), { fy: 2570, q: 4, half: 2 });
