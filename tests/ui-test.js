@@ -358,24 +358,26 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   await fill(auto, { email: 'u@test.local', password: 'Th123456' });
   await auto.waitForSelector('#au', { state: 'detached' });
   await auto.waitForSelector('#au-out');
-  assert.equal(await auto.locator('.toolbar button').count(), 3);
+  assert.equal(await auto.locator('.toolbar button').count(), 2);
   console.log('ok ไฟล์กลางกั้นหน้าเว็บอื่นได้โดยไม่แก้โค้ดเว็บ');
-  // ยืนยันตัวตน 2 ชั้น: เปิดเอง เข้าใหม่ด้วยรหัส ผู้ดูแลรีเซ็ต แล้วแบบบังคับ
+  // ยืนยันตัวตน 2 ชั้นแบบบังคับ: สแกน QR ครั้งแรก ใช้รหัสเข้า ผู้ดูแลรีเซ็ตแล้วตั้งใหม่
   const totpKey = (s) => { let bits = 0, v = 0; const out = []; for (const c of s.replace(/\s/g, '')) { v = ((v << 5) | 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c)) & 0xffff; bits += 5; if (bits >= 8) { out.push((v >>> (bits - 8)) & 255); bits -= 8; } } return out; };
   const codeNow = (secret, step = 0) => gas.ctx.totpAt_(totpKey(secret), Math.floor(Date.now() / 30000) + step);
   gas.state.cache = {};
+  gas.ctx.apiTotpPolicy(true);
   const two = await member(390);
   const creds = { email: 'u@test.local', password: 'Th123456' };
+  const links = await two.page.locator('#au .au-apps a').evaluateAll((a) => a.map((x) => x.href));
+  assert.deepEqual(links, ['https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2', 'https://apps.apple.com/app/google-authenticator/id388497605']);
+  await shot(two.page, 'login-apps');
   await fill(two.page, creds);
-  await two.page.waitForSelector('.ig-cum');
-  await two.page.click('#au-2fa');
-  await fill(two.page, { password: creds.password });
   await two.page.waitForSelector('#au .au-qr img');
+  assert.equal(await two.page.locator('#au .au-apps a').count(), 2);
   await shot(two.page, 'totp-setup');
   let secret = await two.page.locator('#au .au-secret').innerText();
   await fill(two.page, { code: codeNow(secret, -1) });
-  await said(two.page, 'เปิดการยืนยันตัวตน 2 ชั้นแล้ว');
-  await two.page.click('#au [data-go=close]');
+  await two.page.waitForSelector('.ig-cum');
+  assert.equal(await two.page.locator('#au-2fa').count(), 0);
   await two.page.click('#au-out');
   await two.page.waitForSelector('#au input[name=email]');
   await fill(two.page, creds);
@@ -383,9 +385,8 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   await shot(two.page, 'totp-code');
   await fill(two.page, { code: codeNow(secret) });
   await two.page.waitForSelector('.ig-cum');
+  await two.page.click('#au-out');
   gas.ctx.apiUserAction(creds.email, 'reset2fa');
-  gas.ctx.apiTotpPolicy(true);
-  await two.page.reload();
   await two.page.waitForSelector('#au input[name=email]');
   await fill(two.page, creds);
   await two.page.waitForSelector('#au .au-qr img');
@@ -394,7 +395,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   await two.page.waitForSelector('.ig-cum');
   assert.deepEqual(two.errors, []);
   gas.ctx.apiTotpPolicy(false);
-  console.log('ok ยืนยันตัวตน 2 ชั้น: เปิดเอง ใช้รหัสเข้า รีเซ็ต และบังคับ');
+  console.log('ok ยืนยันตัวตน 2 ชั้น: ลิงก์ดาวน์โหลด สแกน QR ใช้รหัสเข้า และรีเซ็ต');
   const off = await open(true, 1440);
   assert.match(await off.page.locator('#content').innerText(), /N\/A/);
   console.log('ok แหล่งข้อมูลล่มขึ้น N/A');
