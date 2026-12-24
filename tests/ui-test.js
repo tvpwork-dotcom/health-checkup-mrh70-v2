@@ -13,18 +13,19 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   await new Promise((ok) => server.listen(0, ok));
   const base = `http://localhost:${server.address().port}/`;
   const browser = await chromium.launch();
-  const open = async (offline, width, body = fixture) => {
+  const open = async (offline, width, body = fixture, status = null) => {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route(/^https:/, (route) => {
       const url = route.request().url();
+      if (url.includes('site-status-maesariang-v2.json')) return status ? route.fulfill({ json: status }) : route.fulfill({ status: 404, body: '' });
       if (url.endsWith('public-summary.json')) return offline ? route.abort() : route.fulfill({ body, contentType: 'application/json' });
       const lib = Object.keys(LIBS).find((k) => url.includes(k));
       return lib ? route.fulfill({ path: path.join(nm, LIBS[lib]), contentType: 'text/javascript' }) : route.abort();
     });
     await page.goto(base);
-    await page.waitForSelector('#cats a');
+    await page.waitForSelector(status && status.open === false ? '#sg' : '#cats a', { state: 'attached' });
     return { page, errors };
   };
   for (const width of [1440, 390]) {
@@ -65,6 +66,11 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   console.log('ok ตัวกรองวันที่และส่งออก Excel');
   assert.equal(await page.locator('#cats a.ext').getAttribute('href'), 'https://person-hdc-mhs1.datamindsets.net/');
   assert.equal(await page.locator('#cats a.ext').count(), 1);
+  await page.locator('#cats a.home').click();
+  await page.waitForFunction(() => document.querySelector('table.heat') && !location.hash);
+  assert.equal(await page.locator('table.heat tfoot td.sumcol').innerText(), active.toLocaleString('th-TH'));
+  console.log('ok เมนูหน้าหลักกลับหน้าแรกและคืนช่วงวันที่');
+  await page.evaluate(() => { location.hash = 'overview/summary'; render(); });
   console.log('ok เมนู Dashboard ข้อมูลประชากร');
   // ช่วงเกินหนึ่งเดือน: ข้อมูลสมมุติสำหรับทดสอบเท่านั้น (ต่อวันที่ออกไป 16 วัน หน่วยละ 1 คนต่อวัน)
   const long = JSON.parse(fixture);
@@ -81,6 +87,14 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   await wk.page.waitForFunction(() => location.hash === '#monitor/month');
   assert.deepEqual(wk.errors, []);
   console.log('ok เกินหนึ่งเดือนแสดงรายสัปดาห์ และลิงก์ไปแท็บรายสัปดาห์/รายเดือนได้');
+  const closed = await open(false, 390, fixture, { open: false, message: 'ทดสอบ <b>ปิด</b>' });
+  assert.match(await closed.page.locator('#sg').innerText(), /อยู่ระหว่างปรับปรุง[\s\S]*ทดสอบ <b>ปิด<\/b>/);
+  assert.equal(await closed.page.locator('.app').isVisible(), false);
+  if (process.env.SHOTS) await closed.page.screenshot({ path: path.join(process.env.SHOTS, 'closed.png') });
+  const opened = await open(false, 1440, fixture, { open: true, message: '' });
+  assert.equal(await opened.page.locator('.app').isVisible(), true);
+  assert.deepEqual(closed.errors.concat(opened.errors), []);
+  console.log('ok ปิดเว็บแสดงหน้าปิดปรับปรุง เปิดแสดงตามปกติ ไม่มีไฟล์สถานะถือว่าเปิด');
   const off = await open(true, 1440);
   assert.match(await off.page.locator('#content').innerText(), /N\/A/);
   console.log('ok แหล่งข้อมูลล่มขึ้น N/A');

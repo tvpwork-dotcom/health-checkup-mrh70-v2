@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพและยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.4.0'
+  version: '1.6.0'
 };
 var DATE_FILTER = true;
 var BASE = 'แม่สะเรียง';
@@ -519,6 +519,19 @@ var LINKS = [{ title: 'Dashboard ข้อมูลประชากร', sub: 
   var cats = document.getElementById('cats');
   new MutationObserver(function () {
     if (cats.querySelector('.ext')) return;
+    var home = document.createElement('a');
+    home.className = 'cat-btn home'; home.href = '#';
+    home.innerHTML = '<i class="fa-solid fa-house"></i><span><b>หน้าหลัก</b><small>กลับหน้าแรก</small></span>';
+    home.onclick = function (e) {
+      e.preventDefault();
+      // กลับหน้าแรกพร้อมคืนตัวกรองและช่วงวันที่
+      F = { status: 'active', unit: '', utype: '', gender: '', age: -1, ttype: '13', district: '' };
+      SEL = { grain: '', week: '', month: '', quarter: '', half: '' };
+      PICK.from = PICK.to = null;
+      if (location.hash) location.hash = ''; else render();
+      window.scrollTo(0, 0);
+    };
+    cats.insertBefore(home, cats.firstChild);
     LINKS.forEach(function (l) {
       var a = document.createElement('a');
       a.className = 'cat-btn ext'; a.href = l.url; a.target = '_blank'; a.rel = 'noopener';
