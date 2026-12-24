@@ -1,5 +1,5 @@
 /* ล็อกอิน ลงทะเบียน ลืม/เปลี่ยนรหัสผ่าน: ไฟล์กลางใช้ร่วมกันทุกเว็บ (หลังบ้านอยู่ใน backend/ ของ Version2)
- * แสดงเมื่อไฟล์สถานะมี "login": true (อ่านโดย site-gate.js) หรือเปิดด้วย ?login=test
+ * แสดงเมื่อไฟล์สถานะมี "login_required": true (อ่านโดย site-gate.js) หรือเปิดด้วย ?login=test
  * สิทธิ์ตรวจที่เซิร์ฟเวอร์ หน้านี้เก็บเฉพาะโทเคนการเข้าใช้ เป็นการกั้นหน้าจอ ไม่ได้ปกป้องไฟล์ข้อมูลสาธารณะ
  *
  * เว็บอื่นใส่หลัง site-gate.js:
@@ -164,7 +164,7 @@ var MSAuth = (function () {
   async function required() {
     if (TEST || resetToken) return true;
     var s = window.MSStatus ? await window.MSStatus : null;
-    return !!(s && s.login === true);
+    return !!(s && s.login_required === true);
   }
   /** กั้นหน้าจนกว่าจะล็อกอิน (ไม่ดึงข้อมูล) สำหรับเว็บที่ดึงข้อมูลเอง */
   async function ensure() {

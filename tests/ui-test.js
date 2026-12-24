@@ -231,7 +231,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     const page = await ctx.newPage();
     await page.route(/^https:/, (route) => {
       const u = route.request().url();
-      if (u.includes('site-status-maesariang-v2.json')) return route.fulfill({ json: flag === null ? { open: true } : { open: true, login: flag } });
+      if (u.includes('site-status-maesariang-v2.json')) return route.fulfill({ json: flag === null ? { open: true } : { open: true, login_required: flag } });
       if (u.includes('script.google.com/macros')) return route.fulfill({ json: gas.call(route.request().postDataJSON()) });
       if (u.endsWith('public-summary.json')) return route.fulfill({ body: fixture, contentType: 'application/json' });
       const lib = Object.keys(LIBS).find((k) => u.includes(k));
@@ -252,7 +252,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   const auto = await (await browser.newContext()).newPage();
   await auto.route(/^https:|other\.html/, (route) => {
     const u = route.request().url();
-    if (u.includes('other.html')) return route.fulfill({ contentType: 'text/html', body: '<meta charset="utf-8"><body><div class="toolbar"></div><p>เนื้อหา</p><script>window.MSStatus=Promise.resolve({login:true})</script><script src="assets/js/auth.js" data-auto data-site="v1" data-auth="https://script.google.com/macros/x" data-title="ระบบทดสอบ"></script>' });
+    if (u.includes('other.html')) return route.fulfill({ contentType: 'text/html', body: '<meta charset="utf-8"><body><div class="toolbar"></div><p>เนื้อหา</p><script>window.MSStatus=Promise.resolve({login_required:true})</script><script src="assets/js/auth.js" data-auto data-site="v1" data-auth="https://script.google.com/macros/x" data-title="ระบบทดสอบ"></script>' });
     return route.fulfill({ json: gas.call(route.request().postDataJSON()) });
   });
   await auto.goto(base + 'other.html');
@@ -260,6 +260,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.match(await auto.locator('#au').innerText(), /ระบบทดสอบ/);
   await fill(auto, { email: 'u@test.local', password: 'Th123456' });
   await auto.waitForSelector('#au', { state: 'detached' });
+  await auto.waitForSelector('#au-out');
   assert.equal(await auto.locator('.toolbar button').count(), 2);
   console.log('ok ไฟล์กลางกั้นหน้าเว็บอื่นได้โดยไม่แก้โค้ดเว็บ');
   const off = await open(true, 1440);

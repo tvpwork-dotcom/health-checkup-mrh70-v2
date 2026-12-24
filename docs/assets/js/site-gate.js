@@ -10,7 +10,7 @@
  * ทุกครั้งถามเซิร์ฟเวอร์ (whoami) ว่าโทเคนยังเป็นผู้ดูแล ถามไม่ได้ = ปิดตามปกติ
  *
  * ไฟล์สถานะ: {"open": true|false, "message": "...", "updated_at": "..."}
- * บังคับล็อกอิน: ฟิลด์ "login": true ในไฟล์เดียวกัน (auth.js อ่านผ่าน window.MSStatus) ไม่มีฟิลด์ = ไม่บังคับ
+ * บังคับล็อกอิน: ฟิลด์ "login_required": true ในไฟล์เดียวกัน (auth.js อ่านผ่าน window.MSStatus) ไม่มีฟิลด์ = ไม่บังคับ
  * ปิดเฉพาะเมื่อ open === false; อ่านไฟล์ไม่ได้และไม่เคยรู้ว่าปิด = แสดงเว็บตามปกติ
  * เป็นการซ่อนหน้าจอเท่านั้น ไม่ได้ปกป้องข้อมูล สิทธิ์เปิด/ปิดตรวจที่หลังบ้าน (GAS) ฝั่งเซิร์ฟเวอร์
  */
@@ -148,7 +148,7 @@
   window.MSStatus = new Promise(function (ok) { answer = ok; });
   function apply(state) {
     // ค่าบังคับล็อกอินเปลี่ยนระหว่างเปิดหน้าอยู่: โหลดใหม่ให้มีผล
-    var need = !!(state && state.login === true);
+    var need = !!(state && state.login_required === true);
     if (required !== undefined && state && need !== required) { location.reload(); return; }
     if (state) required = need;
     answer(state);
