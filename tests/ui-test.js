@@ -243,6 +243,21 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     return page;
   };
   await byStatus(false); await byStatus(null);
+  // เครื่องจำว่า "ปิด" ไว้ แต่ตอนนี้เปิดและบังคับล็อกอิน: ต้องขึ้นหน้าล็อกอินตั้งแต่รอบแรก
+  const stale = await (await browser.newContext()).newPage();
+  await stale.addInitScript(() => { if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('hc-site-gate:https://health-checkup-mhs70.datamindsets.net/data/site-status-maesariang-v2.json', '{"open":false}'); } });
+  let loads = 0;
+  await stale.route(/^https:/, async (route) => {
+    const u = route.request().url();
+    if (u.includes('site-status-maesariang-v2.json')) { await new Promise((ok) => setTimeout(ok, 800)); return route.fulfill({ json: { open: true, login_required: true } }); }
+    if (u.endsWith('public-summary.json')) { loads++; return route.fulfill({ body: fixture, contentType: 'application/json' }); }
+    const lib = Object.keys(LIBS).find((k) => u.includes(k));
+    return lib ? route.fulfill({ path: path.join(nm, LIBS[lib]), contentType: 'text/javascript' }) : route.abort();
+  });
+  await stale.goto(base);
+  await stale.waitForSelector('#au input[name=email]');
+  assert.equal(loads, 0);
   const forced = await byStatus(true);
   assert.equal(await forced.locator('.ig-cum').count(), 0);
   await fill(forced, { email: 'u@test.local', password: 'Th123456' });
