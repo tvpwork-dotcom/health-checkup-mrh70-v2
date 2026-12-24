@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพและยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.8.3'
+  version: '1.9.0'
 };
 var DATE_FILTER = true;
 var BASE = 'แม่สะเรียง';
@@ -566,8 +566,8 @@ function periodPages(cov, graph) {
   return PERIODS.map(function (p) { return { id: p[0], title: p[1], noDates: p[0] !== 'range', render: periodPage(p[0], cov, graph) }; });
 }
 var TABS = [
-  { id: 'perf', title: 'Monitor ผลการดำเนินงาน', sub: 'ปฏิทินตามช่วงวันที่', icon: 'fa-calendar-days', pages: [{ id: 'calendar', title: 'ปฏิทิน', render: perf }] },
   { id: 'overview', title: 'ภาพรวม', sub: 'อำเภอแม่สะเรียง', icon: 'fa-chart-pie', pages: [{ id: 'summary', title: 'สรุปภาพรวม', render: overview }] },
+  { id: 'perf', title: 'Monitor ผลการดำเนินงาน', sub: 'ปฏิทินตามช่วงวันที่', icon: 'fa-calendar-days', pages: [{ id: 'calendar', title: 'ปฏิทิน', render: perf }] },
   { id: 'result', title: 'ผลการดำเนินงาน', sub: 'เทียบอำเภอในจังหวัด', icon: 'fa-scale-balanced', pages: [
     { id: 'district', title: 'เปรียบเทียบอำเภอ', render: compareDistricts },
     { id: 'age', title: 'กลุ่มอายุ เปรียบเทียบอำเภอ', render: compareAges }] },

@@ -43,9 +43,13 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   const { page } = await open(false, 1440);
   const ds = JSON.parse(fixture), ms = ds.units.filter((u) => u.district === 'แม่สะเรียง' && u.in_source);
   const active = ms.reduce((s, u) => s + u.total - u.cancelled, 0);
+  assert.equal(await page.locator('#cats a[href^="#"]').nth(1).getAttribute('href'), '#overview/summary');
+  assert.equal(await page.locator('.ig-cum .ig-num b').innerText(), active.toLocaleString('en-US'));
+  console.log('ok หน้าแรกเป็นภาพรวมพร้อมอินโฟกราฟิก');
+  await page.evaluate(() => { location.hash = 'perf/calendar'; render(); });
   assert.equal(await page.locator('table.heat tfoot td.sumcol').innerText(), active.toLocaleString('th-TH'));
   assert.equal(await page.locator('table.heat tbody tr').count(), 12);
-  console.log('ok หน้าแรกเป็นปฏิทิน ยอดรวมตรงกับ JSON');
+  console.log('ok ปฏิทินยอดรวมตรงกับ JSON');
   const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV', exact: true }).click()]);
   assert.ok(csv.suggestedFilename().endsWith('.csv'));
   await page.evaluate(() => { location.hash = 'overview/summary'; render(); });
@@ -83,8 +87,8 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.equal(await page.locator('#cats a.ext').getAttribute('href'), 'https://person-hdc-mhs1.datamindsets.net/');
   assert.equal(await page.locator('#cats a.ext').count(), 1);
   await page.locator('#cats a.home').click();
-  await page.waitForFunction(() => document.querySelector('table.heat') && !location.hash);
-  assert.equal(await page.locator('table.heat tfoot td.sumcol').innerText(), active.toLocaleString('th-TH'));
+  await page.waitForFunction(() => document.querySelector('.ig-cum') && !location.hash);
+  assert.equal(await page.locator('.ig-cum .ig-num b').innerText(), active.toLocaleString('en-US'));
   console.log('ok เมนูหน้าหลักกลับหน้าแรกและคืนช่วงวันที่');
   await page.evaluate(() => { location.hash = 'overview/summary'; render(); });
   console.log('ok เมนู Dashboard ข้อมูลประชากร');
@@ -93,6 +97,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   for (let i = 0; i < 16; i++) long.dates.push(new Date(Date.parse(long.dates.at(-1)) + 86400000).toISOString().slice(0, 10));
   long.units.filter((u) => u.in_source).forEach((u) => { for (let i = 0; i < 16; i++) { u.d.push(1); u.dc.push(0); } u.total += 16; });
   const wk = await open(false, 1440, JSON.stringify(long));
+  await wk.page.evaluate(() => { location.hash = 'perf/calendar'; render(); });
   assert.match(await wk.page.locator('#content .card h3').first().innerText(), /รายสัปดาห์/);
   assert.ok(await wk.page.locator('table.heat thead .th-link').count() <= 7);
   assert.equal(await wk.page.locator('table.heat tfoot td.sumcol').innerText(), (active + 16 * ms.length).toLocaleString('th-TH'));
@@ -146,9 +151,9 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   await said(m.page, 'ยังไม่ได้รับอนุมัติ');
   gas.ctx.apiUserAction(who.email, 'approve');
   await fill(m.page, { email: who.email, password: who.password });
-  await m.page.waitForSelector('table.heat');
+  await m.page.waitForSelector('.ig-cum');
   assert.equal(await m.page.locator('#au').count(), 0);
-  assert.equal(await m.page.locator('table.heat tfoot td.sumcol').innerText(), active.toLocaleString('th-TH'));
+  assert.equal(await m.page.locator('.ig-cum .ig-num b').innerText(), active.toLocaleString('en-US'));
   console.log('ok ลงทะเบียน รออนุมัติ แล้วเข้าได้ ยอดตรง');
   await m.page.click('#au-change');
   await fill(m.page, { oldPassword: who.password, password: 'Np123456', again: 'Np123456' });
@@ -167,10 +172,10 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   await fill(r.page, { password: 'Th123456', again: 'Th123456' });
   await said(r.page, 'ตั้งรหัสผ่านใหม่แล้ว');
   await fill(r.page, { email: who.email, password: 'Th123456' });
-  await r.page.waitForSelector('table.heat');
+  await r.page.waitForSelector('.ig-cum');
   console.log('ok เปลี่ยนรหัส ออกจากระบบ และรีเซ็ตผ่านลิงก์อีเมล');
   const adm = await member(1440, base + '#admin=' + gas.ctx.apiEnter().split('#admin=')[1]);
-  await adm.page.waitForSelector('table.heat');
+  await adm.page.waitForSelector('.ig-cum');
   assert.equal(await adm.page.locator('#au-change').count(), 0);
   assert.deepEqual(m.errors.concat(r.errors, adm.errors), []);
   console.log('ok ผู้ดูแลเข้าจากหน้าผู้ดูแลได้โดยไม่ใช้รหัสผ่าน');
