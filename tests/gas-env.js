@@ -20,6 +20,8 @@ module.exports = function env(files = {}) {
     Utilities: {
       Charset: { UTF_8: 'utf8' }, DigestAlgorithm: { SHA_256: 'sha256' }, getUuid: () => crypto.randomUUID(), formatDate: () => '2026-12-24 10:00:00',
       computeDigest: (a, s) => signed(crypto.createHash('sha256').update(s).digest()),
+      MacAlgorithm: { HMAC_SHA_1: 'sha1' },
+      computeHmacSignature: (alg, v, k) => signed(crypto.createHmac(alg, Buffer.from(k.map((b) => b & 255))).update(Buffer.from(v.map((b) => b & 255))).digest()),
       computeHmacSha256Signature: (v, k) => signed(crypto.createHmac('sha256', k).update(v).digest())
     },
     MailApp: { sendEmail: (to, subject, body) => state.mails.push({ to, subject, body }) },

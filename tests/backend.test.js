@@ -71,6 +71,56 @@ test('ลิงก์ผู้ดูแลแยกตามเว็บ แล�
   assert.equal(e.call({ action: 'whoami', session: admin }).admin, true);
   assert.equal(e.call({ action: 'whoami', session: 'x' }).ok, false);
 });
+const base32 = (s) => { let bits = 0, v = 0; const out = []; for (const c of s) { v = ((v << 5) | 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c)) & 0xffff; bits += 5; if (bits >= 8) { out.push((v >>> (bits - 8)) & 255); bits -= 8; } } return out; };
+const codeAt = (e, secret, step = 0) => e.ctx.totpAt_(base32(secret), Math.floor(Date.now() / 30000) + step);
+
+test('TOTP ตรงกับค่าทดสอบใน RFC 6238', () => {
+  const e = env(), key = [...Buffer.from('12345678901234567890')];
+  assert.equal(e.ctx.totpAt_(key, 1), '287082');
+  assert.equal(e.ctx.totpAt_(key, Math.floor(1111111109 / 30)), '081804');
+  assert.deepEqual(base32(e.ctx.base32_(key)), key);
+  assert.equal(e.ctx.totpSelfTest(), true);
+});
+test('2 ชั้นแบบเลือกเอง: เปิด ใช้เข้า ห้ามใช้รหัสซ้ำ และปิดได้', () => {
+  const e = ready();
+  const s = login(e).session, other = login(e).session;
+  assert.equal(e.call({ action: 'totpStart', session: s, password: 'Wr999999' }).ok, false);
+  const setup = e.call({ action: 'totpStart', session: s, password: who.password });
+  assert.match(setup.uri, /^otpauth:\/\/totp\/.+secret=[A-Z2-7]{32}/);
+  assert.ok(!JSON.stringify(e.sheets.USERS.data).includes(setup.secret));
+  assert.equal(login(e).ok, true); // ยังไม่ยืนยัน = ยังไม่บังคับ
+  assert.equal(e.call({ action: 'totpEnable', session: s, code: '000000' === codeAt(e, setup.secret) ? '000001' : '000000' }).ok, false);
+  assert.equal(e.call({ action: 'totpEnable', session: s, code: codeAt(e, setup.secret, -1) }).ok, true);
+  assert.equal(e.call({ action: 'data', session: other }).auth, false);
+  assert.equal(login(e).need, 'totp');
+  assert.equal(login(e).session, undefined);
+  const code = codeAt(e, setup.secret);
+  assert.equal(e.call({ action: 'login', email: 'a@test.local', password: who.password, code }).ok, true);
+  assert.equal(e.call({ action: 'login', email: 'a@test.local', password: who.password, code }).ok, false);
+  assert.equal(e.call({ action: 'login', email: 'a@test.local', password: 'Wr999999', code: codeAt(e, setup.secret, 1) }).need, undefined);
+  assert.equal(e.call({ action: 'totpDisable', session: s, password: who.password, code: codeAt(e, setup.secret, 1) }).ok, true);
+  assert.equal(login(e).ok, true);
+});
+test('2 ชั้นแบบบังคับ: ตั้งค่าตอนเข้าครั้งแรก ผู้ดูแลรีเซ็ตได้ คนนอกเปลี่ยนนโยบายไม่ได้', () => {
+  const e = ready();
+  const before = login(e).session;
+  assert.equal(e.ctx.apiTotpPolicy(true), true);
+  assert.equal(e.call({ action: 'data', session: before }).auth, false);
+  const first = login(e);
+  assert.equal(first.need, 'setup');
+  assert.equal(login(e).secret, first.secret);
+  const done = e.call({ action: 'login', email: 'a@test.local', password: who.password, code: codeAt(e, first.secret) });
+  assert.equal(done.ok, true);
+  assert.equal(e.call({ action: 'totpDisable', session: done.session, password: who.password, code: codeAt(e, first.secret, 1) }).ok, false);
+  assert.equal(e.ctx.apiUsers()[0].totp, true);
+  assert.ok(!('secret' in e.ctx.apiUsers()[0]));
+  e.ctx.apiUserAction('a@test.local', 'reset2fa');
+  assert.equal(e.call({ action: 'data', session: done.session }).auth, false);
+  assert.notEqual(login(e).secret, first.secret);
+  e.state.user = 'x@test.local';
+  assert.throws(() => e.ctx.apiTotpPolicy(false), /ไม่มีสิทธิ์/);
+  assert.throws(() => e.ctx.apiUserAction('a@test.local', 'reset2fa'), /ไม่มีสิทธิ์/);
+});
 test('ลองผิด 5 ครั้งถูกพัก', () => {
   const e = ready();
   for (let i = 0; i < 5; i++) login(e, 'Wr999999');

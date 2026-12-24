@@ -22,7 +22,7 @@ function siteUrl_(site) {
   return (s && s.url) || setting_('APP_URL');
 }
 var COLS = {
-  USERS: ['email', 'first', 'last', 'position', 'org', 'status', 'salt', 'hash', 'created_at', 'approved_at', 'reset_hash', 'reset_expires'],
+  USERS: ['email', 'first', 'last', 'position', 'org', 'status', 'salt', 'hash', 'created_at', 'approved_at', 'reset_hash', 'reset_expires', 'totp', 'totp_pending', 'totp_last'],
   SESSIONS: ['token_hash', 'email', 'expires']
 };
 var SESSION_MS = 12 * 3600000, RESET_MS = 30 * 60000, ROUNDS = 1000;
@@ -35,6 +35,9 @@ var MSG = {
   badReset: 'ลิงก์ตั้งรหัสผ่านใช้ไม่ได้หรือหมดอายุ กรุณาขอลิงก์ใหม่',
   policy: 'รหัสผ่านต้องยาว 8-64 ตัว ใช้ตัวอักษรอังกฤษและตัวเลขเท่านั้น มีตัวใหญ่อย่างน้อย 1 ตัวเล็กอย่างน้อย 1 และตัวเลขอย่างน้อย 6 ตัว',
   session: 'กรุณาเข้าสู่ระบบใหม่',
+  needCode: 'กรอกรหัส 6 หลักจากแอป Google Authenticator',
+  badCode: 'รหัส 6 หลักไม่ถูกต้องหรือหมดอายุ กรุณารอรหัสใหม่แล้วลองอีกครั้ง',
+  needSetup: 'ผู้ดูแลกำหนดให้ใช้การยืนยันตัวตน 2 ชั้น เพิ่มบัญชีในแอป Google Authenticator แล้วกรอกรหัส 6 หลัก',
   error: 'ระบบขัดข้อง กรุณาลองใหม่'
 };
 
@@ -80,17 +83,25 @@ function admins_() { return String(props_().getProperty('ADMIN_EMAILS') || '').t
 function apiUsers() {
   requireAdmin_();
   return rows_('USERS').map(function (u) {
-    return { email: u.email, first: u.first, last: u.last, position: u.position, org: u.org, status: u.status, created_at: u.created_at };
+    return { email: u.email, first: u.first, last: u.last, position: u.position, org: u.org, status: u.status, created_at: u.created_at, totp: !!u.totp };
   });
 }
 function apiUserAction(email, action) {
   requireAdmin_();
-  if (['approve', 'disable', 'delete'].indexOf(action) < 0) throw new Error('คำสั่งไม่ถูกต้อง');
+  if (['approve', 'disable', 'delete', 'reset2fa'].indexOf(action) < 0) throw new Error('คำสั่งไม่ถูกต้อง');
   return locked_(function () {
     var users = rows_('USERS');
     var u = users.filter(function (x) { return x.email === email; })[0];
     if (!u) throw new Error('ไม่พบผู้ใช้');
     var approving = action === 'approve' && u.status !== 'ACTIVE';
+    if (action === 'reset2fa') {
+      clearTotp_(u);
+      write_('USERS', users);
+      dropSessions_(email);
+      clear_('fail:' + sha_(email));
+      mail_(email, 'รีเซ็ตการยืนยันตัวตน 2 ชั้นแล้ว', 'ผู้ดูแลรีเซ็ตให้แล้ว เข้าสู่ระบบด้วยรหัสผ่าน แล้วตั้งค่าแอปใหม่ได้');
+      return true;
+    }
     if (action === 'delete') users = users.filter(function (x) { return x !== u; });
     else { u.status = action === 'approve' ? 'ACTIVE' : 'DISABLED'; if (approving) u.approved_at = stamp_(); u.reset_hash = ''; u.reset_expires = ''; }
     write_('USERS', users);
@@ -100,13 +111,23 @@ function apiUserAction(email, action) {
   });
 }
 
+function apiTotpPolicy(required) {
+  requireAdmin_();
+  if (required === undefined || required === null) return totpRequired_();
+  return locked_(function () {
+    props_().setProperty('REQUIRE_TOTP', required === true ? 'TRUE' : 'FALSE');
+    // บังคับแล้ว: สมาชิกที่ยังไม่เปิดต้องเข้าสู่ระบบใหม่เพื่อตั้งค่า
+    if (required === true) rows_('USERS').forEach(function (u) { if (!u.totp) dropSessions_(u.email); });
+    return totpRequired_();
+  });
+}
+
 /* ---------- ชีต ---------- */
 function sheet_(name) {
   var ss = SpreadsheetApp.openById(props_().getProperty('SPREADSHEET_ID'));
   var sh = ss.getSheetByName(name);
   if (!sh) {
     sh = ss.insertSheet(name);
-    sh.getRange('A:L').setNumberFormat('@');
     sh.getRange(1, 1, 1, COLS[name].length).setValues([COLS[name]]);
     sh.setFrozenRows(1);
   }
@@ -119,10 +140,12 @@ function rows_(name) {
     return o;
   });
 }
+function saveUser_(u) { return rows_('USERS').map(function (x) { return x.email === u.email ? u : x; }); }
 function safe_(v) { v = String(v === undefined || v === null ? '' : v); return /^[=+\-@]/.test(v) ? "'" + v : v; }
 function write_(name, list) {
   var sh = sheet_(name), h = COLS[name];
   sh.clearContents();
+  sh.getRange('A:Z').setNumberFormat('@'); // ทุกค่าเป็นข้อความ รวมคอลัมน์ที่เพิ่มภายหลัง
   sh.getRange(1, 1, 1, h.length).setValues([h]);
   if (list.length) sh.getRange(2, 1, list.length, h.length).setValues(list.map(function (o) { return h.map(function (k) { return safe_(o[k]); }); }));
 }
@@ -152,6 +175,72 @@ function goodPassword_(p) {
   return typeof p === 'string' && /^[A-Za-z0-9]{8,64}$/.test(p) && /[A-Z]/.test(p) && /[a-z]/.test(p) && (p.match(/[0-9]/g) || []).length >= 6;
 }
 function setPassword_(u, password) { u.salt = random_(); u.hash = hash_(password, u.salt); }
+
+/* ---------- ยืนยันตัวตน 2 ชั้น (TOTP ตาม RFC 6238: SHA-1, 6 หลัก, 30 วินาที) ---------- */
+var B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', TOTP_STEP = 30;
+function signed_(b) { b &= 255; return b > 127 ? b - 256 : b; }
+function totpRequired_() { return props_().getProperty('REQUIRE_TOTP') === 'TRUE'; }
+function newSecret_() {
+  var h = random_(), out = [];
+  var d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, h + random_(), Utilities.Charset.UTF_8);
+  for (var i = 0; i < 20; i++) out.push(d[i] & 255);
+  return out;
+}
+function base32_(bytes) {
+  var bits = 0, value = 0, out = '';
+  for (var i = 0; i < bytes.length; i++) {
+    value = ((value << 8) | (bytes[i] & 255)) & 0xfff; bits += 8;
+    while (bits >= 5) { out += B32.charAt((value >>> (bits - 5)) & 31); bits -= 5; }
+  }
+  return bits ? out + B32.charAt((value << (5 - bits)) & 31) : out;
+}
+/* เก็บรหัสลับในชีตแบบเข้ารหัสด้วยค่าลับใน Script Properties */
+function mask_(nonce, bytes) {
+  var key = Utilities.computeHmacSha256Signature('totp|' + nonce, props_().getProperty('PEPPER'), Utilities.Charset.UTF_8);
+  return bytes.map(function (b, i) { return (b ^ key[i]) & 255; });
+}
+function seal_(bytes) { var nonce = random_(); return nonce + '.' + hex_(mask_(nonce, bytes)); }
+function open_(sealed) {
+  var p = String(sealed || '').split('.'), bytes = [];
+  if (p.length !== 2) return null;
+  for (var i = 0; i < p[1].length; i += 2) bytes.push(parseInt(p[1].substr(i, 2), 16));
+  return mask_(p[0], bytes);
+}
+function totpAt_(secret, counter) {
+  var msg = [], c = counter;
+  for (var i = 7; i >= 0; i--) { msg[i] = signed_(c % 256); c = Math.floor(c / 256); }
+  var h = Utilities.computeHmacSignature(Utilities.MacAlgorithm.HMAC_SHA_1, msg, secret.map(signed_));
+  var o = h[h.length - 1] & 15;
+  var n = ((h[o] & 127) * 16777216) + ((h[o + 1] & 255) * 65536) + ((h[o + 2] & 255) * 256) + (h[o + 3] & 255);
+  return ('00000' + (n % 1000000)).slice(-6);
+}
+/** ตรวจรหัส (คลาดได้ 1 ช่วง) รหัสที่ใช้แล้วใช้ซ้ำไม่ได้; ผ่านจะบันทึกลง u.totp_last */
+function checkCode_(u, sealed, code) {
+  var secret = open_(sealed);
+  code = String(code || '').replace(/\s/g, '');
+  if (!secret || !/^[0-9]{6}$/.test(code)) return false;
+  var t = Math.floor(now_() / 1000 / TOTP_STEP), used = Number(u.totp_last || 0);
+  for (var d = -1; d <= 1; d++) {
+    if (t + d > used && same_(totpAt_(secret, t + d), code)) { u.totp_last = String(t + d); return true; }
+  }
+  return false;
+}
+/** รหัสลับรอยืนยัน (คงเดิมจนกว่าจะยืนยันสำเร็จ) พร้อมลิงก์สำหรับ QR */
+function pendingSetup_(u) {
+  if (!open_(u.totp_pending)) u.totp_pending = seal_(newSecret_());
+  var secret = base32_(open_(u.totp_pending)), issuer = 'HealthCheckup-MaeSariang';
+  return { secret: secret, uri: 'otpauth://totp/' + issuer + ':' + encodeURIComponent(u.email) + '?secret=' + secret + '&issuer=' + issuer };
+}
+function enable_(u) { u.totp = u.totp_pending; u.totp_pending = ''; }
+function clearTotp_(u) { u.totp = ''; u.totp_pending = ''; u.totp_last = ''; }
+
+/** รันจากตัวแก้ไขเพื่อตรวจว่าการคำนวณรหัสบน Google ตรงกับค่าทดสอบของ RFC 6238 */
+function totpSelfTest() {
+  var key = '12345678901234567890'.split('').map(function (c) { return c.charCodeAt(0); });
+  var ok = totpAt_(key, 1) === '287082' && totpAt_(key, 37037036) === '081804' && open_(seal_(key)).join() === key.join();
+  Logger.log(ok ? 'TOTP ถูกต้อง' : 'TOTP ผิดพลาด');
+  return ok;
+}
 
 /* ---------- จำกัดจำนวนครั้ง ---------- */
 function count_(key) { return Number(CacheService.getScriptCache().get(key) || 0); }
@@ -197,6 +286,21 @@ function emailOf_(v) {
 function ok_(extra) { var o = { ok: true }; Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; }); return o; }
 function no_(message, extra) { var o = ok_(extra); o.ok = false; o.message = message; return o; }
 
+/** คำสั่งของสมาชิกที่ต้องยืนยันรหัสผ่านซ้ำ (skipPassword = ยืนยันด้วยรหัส 6 หลักแทน) แล้วบันทึกผู้ใช้ */
+function secured_(q, fn, skipPassword) {
+  var me = sessionUser_(q.session);
+  if (!me) return no_(MSG.session, { auth: false });
+  if (me.admin) return no_('บัญชีผู้ดูแลเข้าด้วย Gmail ไม่ต้องตั้งค่านี้');
+  var key = 'fail:' + sha_(me.email);
+  if (count_(key) >= MAX_FAILS) return no_(MSG.locked);
+  return locked_(function () {
+    var u = rows_('USERS').filter(function (x) { return x.email === me.email; })[0];
+    if (!skipPassword && !same_(hash_(String(q.password || '').slice(0, 64), u.salt), u.hash)) { bump_(key, FAIL_SECONDS); return no_('รหัสผ่านไม่ถูกต้อง'); }
+    var out = fn(u, key);
+    write_('USERS', saveUser_(u));
+    return out;
+  });
+}
 var ACTIONS = {
   register: function (q) {
     var email = emailOf_(q.email), u = { first: text_(q.first), last: text_(q.last), position: text_(q.position), org: text_(q.org) };
@@ -225,6 +329,21 @@ var ACTIONS = {
       var u = rows_('USERS').filter(function (x) { return x.email === email; })[0];
       var good = same_(hash_(String(q.password || '').slice(0, 64), u ? u.salt : 'none'), u ? u.hash : '-');
       if (!good || !u || u.status !== 'ACTIVE') { bump_(key, FAIL_SECONDS); return no_(MSG.login); }
+      if (u.totp) {
+        if (!q.code) return no_(MSG.needCode, { need: 'totp' });
+        if (!checkCode_(u, u.totp, q.code)) { bump_(key, FAIL_SECONDS); return no_(MSG.badCode, { need: 'totp' }); }
+        write_('USERS', saveUser_(u));
+      } else if (totpRequired_()) {
+        var setup = pendingSetup_(u);
+        if (!q.code || !checkCode_(u, u.totp_pending, q.code)) {
+          if (q.code) bump_(key, FAIL_SECONDS);
+          write_('USERS', saveUser_(u));
+          return no_(q.code ? MSG.badCode : MSG.needSetup, { need: 'setup', secret: setup.secret, uri: setup.uri });
+        }
+        enable_(u);
+        write_('USERS', saveUser_(u));
+        mail_(email, 'เปิดการยืนยันตัวตน 2 ชั้นแล้ว', 'บัญชีของคุณใช้รหัสจาก Google Authenticator แล้ว ถ้าไม่ใช่คุณ กรุณาแจ้งผู้ดูแลระบบ');
+      }
       clear_(key);
       return ok_({ session: newSession_(email), name: u.first + ' ' + u.last });
     });
@@ -250,12 +369,12 @@ var ACTIONS = {
     }
     var summary = get(setting_('SUMMARY_URL'));
     if (!summary) return no_(MSG.error);
-    return ok_({ summary: summary, target: get(setting_('TARGET_URL')), name: (u.first + ' ' + u.last).trim(), admin: !!u.admin });
+    return ok_({ summary: summary, target: get(setting_('TARGET_URL')), name: (u.first + ' ' + u.last).trim(), admin: !!u.admin, totp: !!u.totp });
   },
   /** ให้หน้าเว็บถามว่าโทเคนนี้ยังใช้ได้และเป็นผู้ดูแลหรือไม่ (ตรวจฝั่งเซิร์ฟเวอร์) */
   whoami: function (q) {
     var u = sessionUser_(q.session);
-    return u ? ok_({ admin: !!u.admin }) : no_(MSG.session, { auth: false });
+    return u ? ok_({ admin: !!u.admin, totp: !!u.totp }) : no_(MSG.session, { auth: false });
   },
   forgot: function (q) {
     var email = emailOf_(q.email);
@@ -286,6 +405,32 @@ var ACTIONS = {
       clear_('fail:' + sha_(u.email));
       mail_(u.email, 'เปลี่ยนรหัสผ่านแล้ว', 'รหัสผ่านของคุณถูกเปลี่ยน ถ้าไม่ใช่คุณ กรุณาแจ้งผู้ดูแลระบบ');
       return ok_({ message: 'ตั้งรหัสผ่านใหม่แล้ว กรุณาเข้าสู่ระบบ' });
+    });
+  },
+  totpStart: function (q) {
+    return secured_(q, function (u) {
+      if (u.totp) return no_('เปิดการยืนยันตัวตน 2 ชั้นอยู่แล้ว');
+      u.totp_pending = '';
+      return ok_(pendingSetup_(u));
+    });
+  },
+  totpEnable: function (q) {
+    return secured_(q, function (u, key) {
+      if (u.totp || !u.totp_pending) return no_('กรุณาเริ่มตั้งค่าใหม่');
+      if (!checkCode_(u, u.totp_pending, q.code)) { bump_(key, FAIL_SECONDS); return no_(MSG.badCode); }
+      enable_(u);
+      dropSessions_(u.email, sha_(q.session));
+      mail_(u.email, 'เปิดการยืนยันตัวตน 2 ชั้นแล้ว', 'บัญชีของคุณใช้รหัสจาก Google Authenticator แล้ว ถ้าไม่ใช่คุณ กรุณาแจ้งผู้ดูแลระบบ');
+      return ok_({ message: 'เปิดการยืนยันตัวตน 2 ชั้นแล้ว' });
+    }, true);
+  },
+  totpDisable: function (q) {
+    return secured_(q, function (u, key) {
+      if (totpRequired_()) return no_('ผู้ดูแลกำหนดให้ใช้การยืนยันตัวตน 2 ชั้น ปิดเองไม่ได้');
+      if (!u.totp || !checkCode_(u, u.totp, q.code)) { bump_(key, FAIL_SECONDS); return no_(MSG.badCode); }
+      clearTotp_(u);
+      mail_(u.email, 'ปิดการยืนยันตัวตน 2 ชั้นแล้ว', 'บัญชีของคุณไม่ใช้รหัส 6 หลักแล้ว ถ้าไม่ใช่คุณ กรุณาเปลี่ยนรหัสผ่านและแจ้งผู้ดูแลระบบ');
+      return ok_({ message: 'ปิดการยืนยันตัวตน 2 ชั้นแล้ว' });
     });
   },
   change: function (q) {

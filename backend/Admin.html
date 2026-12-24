@@ -8,6 +8,7 @@ table{width:100%;border-collapse:collapse;font-size:.86rem}th,td{border-bottom:1
 button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:5px 12px;margin-right:6px;color:#fff;background:#2563EB;cursor:pointer}button.off{background:#EA580C}button.del{background:#DC2626}
 </style></head><body><main>
 <header><h1>สมาชิก Dashboard แม่สะเรียง Version2</h1><div id="msg">กำลังโหลด…</div><div style="margin-top:8px"><span>เข้าดูในฐานะผู้ดูแล (ดูได้แม้ปิดปรับปรุง):</span> <button data-site="v2">แม่สะเรียง Version2</button><button data-site="v1">แม่สะเรียง Version1</button><button data-site="province">จังหวัดแม่ฮ่องสอน</button> <a id="go" target="_top" hidden></a></div></header>
+<section><b>ยืนยันตัวตน 2 ชั้น (Google Authenticator):</b> <span id="policy">…</span> <button id="toggle" hidden></button><div>สมาชิกทำมือถือหาย: กด "รีเซ็ต 2 ชั้น" หลังยืนยันว่าเป็นเจ้าของบัญชีจริง</div></section>
 <section id="list"></section>
 </main><script>
 var LABEL={PENDING:'รออนุมัติ',ACTIVE:'ใช้งานได้',DISABLED:'ปิดใช้งาน'};
@@ -17,11 +18,11 @@ function fail(e){say('ไม่สำเร็จ: '+e.message)}
 function load(){google.script.run.withFailureHandler(fail).withSuccessHandler(show).apiUsers()}
 function show(users){
   var box=document.getElementById('list'),t=el('table'),h=t.insertRow();box.textContent='';
-  ['ชื่อ สกุล','ตำแหน่ง','หน่วยงาน','อีเมล','สถานะ','ลงทะเบียนเมื่อ',''].forEach(function(x){h.appendChild(el('th',x))});
+  ['ชื่อ สกุล','ตำแหน่ง','หน่วยงาน','อีเมล','สถานะ','2 ชั้น','ลงทะเบียนเมื่อ',''].forEach(function(x){h.appendChild(el('th',x))});
   users.sort(function(a,b){return (a.status!=='PENDING')-(b.status!=='PENDING')}).forEach(function(u){
-    var r=t.insertRow();[u.first+' '+u.last,u.position,u.org,u.email,LABEL[u.status]||u.status,u.created_at].forEach(function(x){r.insertCell().textContent=x});
+    var r=t.insertRow();[u.first+' '+u.last,u.position,u.org,u.email,LABEL[u.status]||u.status,u.totp?'เปิด':'ปิด',u.created_at].forEach(function(x){r.insertCell().textContent=x});
     var c=r.insertCell();
-    [['approve','อนุมัติ','',u.status!=='ACTIVE'],['disable','ปิดใช้งาน','off',u.status==='ACTIVE'],['delete','ลบ','del',true]].forEach(function(a){
+    [['approve','อนุมัติ','',u.status!=='ACTIVE'],['disable','ปิดใช้งาน','off',u.status==='ACTIVE'],['reset2fa','รีเซ็ต 2 ชั้น','off',u.totp],['delete','ลบ','del',true]].forEach(function(a){
       if(!a[3])return;var b=el('button',a[1]);b.className=a[2];
       b.onclick=function(){if(!confirm(a[1]+' '+u.email+' ใช่ไหม'))return;b.disabled=true;google.script.run.withFailureHandler(fail).withSuccessHandler(load).apiUserAction(u.email,a[0])};c.appendChild(b)})});
   box.appendChild(users.length?t:el('p','ยังไม่มีผู้ลงทะเบียน'));
@@ -30,5 +31,10 @@ function show(users){
   var a=document.getElementById('go');a.hidden=true;
   google.script.run.withFailureHandler(fail).withSuccessHandler(function(url){a.href=url;a.textContent='เปิด '+btn.textContent+' (กดภายใน 2 นาที)';a.hidden=false;
     a.onclick=function(){a.hidden=true};}).apiEnter(btn.getAttribute('data-site'))}});
+function policy(required){
+  document.getElementById('policy').textContent=required?'บังคับสมาชิกทุกคน':'สมาชิกเลือกเปิดเอง';
+  var b=document.getElementById('toggle');b.hidden=false;b.disabled=false;b.textContent=required?'เปลี่ยนเป็นให้เลือกเอง':'บังคับทุกคน';
+  b.onclick=function(){if(!confirm(b.textContent+' ใช่ไหม'))return;b.disabled=true;google.script.run.withFailureHandler(fail).withSuccessHandler(policy).apiTotpPolicy(!required)}}
+google.script.run.withFailureHandler(fail).withSuccessHandler(policy).apiTotpPolicy();
 load();
 </script></body></html>
