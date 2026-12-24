@@ -42,6 +42,12 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   const { page } = await open(false, 1440);
   const ds = JSON.parse(fixture), ms = ds.units.filter((u) => u.district === 'แม่สะเรียง' && u.in_source);
   const active = ms.reduce((s, u) => s + u.total - u.cancelled, 0);
+  assert.equal(await page.locator('table.heat tfoot td.sumcol').innerText(), active.toLocaleString('th-TH'));
+  assert.equal(await page.locator('table.heat tbody tr').count(), 12);
+  console.log('ok หน้าแรกเป็นปฏิทิน ยอดรวมตรงกับ JSON');
+  const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV', exact: true }).click()]);
+  assert.ok(csv.suggestedFilename().endsWith('.csv'));
+  await page.evaluate(() => { location.hash = 'overview/summary'; render(); });
   const first = () => page.locator('.kpi-value').first().innerText();
   assert.equal(await first(), active.toLocaleString('th-TH'));
   const kpi = await page.locator('.kpi-value').allInnerTexts();
@@ -63,10 +69,10 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   const off = await open(true, 1440);
   assert.match(await off.page.locator('#content').innerText(), /N\/A/);
   console.log('ok แหล่งข้อมูลล่มขึ้น N/A');
-  if (process.env.SHOTS) for (const [tab, file] of [['overview/summary', 'overview'], ['result/district', 'district'], ['result/age', 'age'], ['monitor/range', 'range']]) {
+  if (process.env.SHOTS) for (const [tab, file] of [['perf/calendar', 'perf'], ['monitor/week', 'week'], ['covtrend/month', 'covmonth'], ['overview/summary', 'overview'], ['result/district', 'district'], ['result/age', 'age'], ['monitor/range', 'range']]) {
     await page.evaluate((h) => { PICK.from = null; location.hash = h; render(); }, tab);
     await page.waitForTimeout(1200);
-    await page.locator('#content .card canvas').first().scrollIntoViewIfNeeded();
+    await page.locator('#content .card canvas, #content table.heat').first().scrollIntoViewIfNeeded();
     await page.waitForTimeout(800);
     await page.screenshot({ path: path.join(process.env.SHOTS, file + '.png') });
   }
