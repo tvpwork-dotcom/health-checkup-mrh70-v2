@@ -2,12 +2,12 @@ const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
 const root = path.join(__dirname, '../docs'), nm = path.join(__dirname, '../node_modules');
 const fixture = fs.readFileSync(path.join(__dirname, 'fixtures/public-summary.json'));
-const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs-plugin-datalabels/dist/chartjs-plugin-datalabels.min.js', 'xlsx': 'xlsx/dist/xlsx.full.min.js' };
+const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs-plugin-datalabels/dist/chartjs-plugin-datalabels.min.js', 'xlsx': 'xlsx/dist/xlsx.full.min.js', 'html2canvas': 'html2canvas/dist/html2canvas.min.js' };
 (async () => {
   const server = http.createServer((q, r) => {
     const p = path.join(root, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]);
     if (!fs.existsSync(p)) { r.writeHead(404); return r.end(); }
-    r.writeHead(200, { 'content-type': { '.js': 'text/javascript', '.html': 'text/html', '.json': 'application/json' }[path.extname(p)] || 'text/plain' });
+    r.writeHead(200, { 'content-type': { '.js': 'text/javascript', '.html': 'text/html', '.json': 'application/json', '.css': 'text/css' }[path.extname(p)] || 'text/plain' });
     r.end(fs.readFileSync(p));
   });
   await new Promise((ok) => server.listen(0, ok));
@@ -49,6 +49,21 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   const [csv] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'CSV', exact: true }).click()]);
   assert.ok(csv.suggestedFilename().endsWith('.csv'));
   await page.evaluate(() => { location.hash = 'overview/summary'; render(); });
+  const msAll = ds.units.filter((u) => u.district === 'แม่สะเรียง');
+  const sumOf = (f) => ms.reduce((s, u) => s + f(u), 0).toLocaleString('en-US');
+  assert.equal(await page.locator('#content > div').first().getAttribute('class'), 'ig-grid');
+  assert.equal(await page.locator('.ig-cum .ig-num b').innerText(), active.toLocaleString('en-US'));
+  assert.equal(await page.locator('.ig-day .ig-num b').innerText(), sumOf((u) => u.d.at(-1) - u.dc.at(-1)));
+  assert.deepEqual(await page.locator('.ig-pair b').allInnerTexts(), [sumOf((u) => u.male - u.male_c), sumOf((u) => u.female - u.female_c)]);
+  assert.deepEqual(await page.locator('.ig-age p b').allInnerTexts(), [0, 1, 2, 3, 4, 5, 6].map((i) => sumOf((u) => u.age[i] - u.age_c[i])));
+  assert.equal(await page.locator('.ig-table tbody tr').count(), msAll.length);
+  assert.deepEqual((await page.locator('.ig-table tfoot td').allInnerTexts()).slice(-2), ['12,853', (Math.round(active / 12853 * 10000) / 100).toLocaleString('th-TH') + '%']);
+  for (const [sel, ext] of [['.ig-png', '.png'], ['.ig-xlsx', '.xlsx']]) {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click(sel)]);
+    assert.ok(file.suggestedFilename().endsWith(ext), file.suggestedFilename());
+    if (process.env.SHOTS && ext === '.png') await file.saveAs(path.join(process.env.SHOTS, 'infographic.png'));
+  }
+  console.log('ok อินโฟกราฟิกอยู่บนสุด ยอดตรงกับ JSON บันทึกรูปและ Excel ได้');
   const first = () => page.locator('.kpi-value').first().innerText();
   assert.equal(await first(), active.toLocaleString('th-TH'));
   const kpi = await page.locator('.kpi-value').allInnerTexts();

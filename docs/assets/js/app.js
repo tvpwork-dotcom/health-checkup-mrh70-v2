@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพและยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.7.0'
+  version: '1.8.0'
 };
 var DATE_FILTER = true;
 var BASE = 'แม่สะเรียง';
@@ -188,9 +188,70 @@ function summaryKpis(el, data, f) {
 }
 
 /* ---------- ภาพรวม ---------- */
+/** อินโฟกราฟิกสรุป: ทั้งอำเภอ ยอดลงทะเบียนจริงสะสมล่าสุด ไม่ขึ้นกับตัวกรอง (อายุ/เพศต้นทางไม่แยกรายวัน) */
+function infoCard(el, data) {
+  var ds = data.ds, last = ds.dates.length - 1, at = ds.fetched_at || ds.published_at;
+  var minus = function (a, b) { return has(a) && has(b) ? a - b : null; };
+  var list = ds.units.filter(function (u) { return u.district === BASE; });
+  var targets = function (code) {
+    if (!data.tg) return [];
+    return Object.keys(data.tg.units).filter(function (c) { return data.tg.units[c].district === BASE && (!code || c === code); }).map(function (c) { return data.tg.units[c]; });
+  };
+  var sum = function (e, code) {
+    var x = { cum: null, day: null, male: null, female: null, other: null, goal: MSCalc.goal(MSCalc.target(targets(code), { type: '13', gender: '', age: -1 })) };
+    if (e && e.in_source) {
+      x.cum = minus(e.total, e.cancelled); x.male = minus(e.male, e.male_c); x.female = minus(e.female, e.female_c);
+      x.day = e.d && e.dc ? minus(e.d[last], e.dc[last]) : null;
+      x.other = has(x.cum) && has(x.male) && has(x.female) ? x.cum - x.male - x.female : null;
+    }
+    x.cov = pctOf(x.cum, x.goal);
+    return x;
+  };
+  var base = HCCore.aggregate(BASE, 'district', 'อำเภอ' + BASE, list), t = sum(base);
+  var rows = list.map(function (u) { return { u: u, x: sum(u, u.code) }; }).sort(function (a, b) {
+    return (has(b.x.cum) ? b.x.cum : -1) - (has(a.x.cum) ? a.x.cum : -1) || (a.u.code < b.u.code ? -1 : 1);
+  });
+  var ages = HCCore.AGES.map(function (label, i) { return { label: label === '60+' ? '60 ปีขึ้นไป' : label + ' ปี', value: base.age && base.age_c ? minus(base.age[i], base.age_c[i]) : null }; });
+  var other = rows.some(function (r) { return r.x.other > 0; });
+  var isToday = new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10) === ds.dates[last];
+  var span = HCCore.thaiDate(ds.dates[0]) + ' – ' + HCCore.thaiDate(ds.dates[last]);
+  var columns = ['สะสม (คน)', (isToday ? 'วันนี้' : 'วันล่าสุด') + ' (คน)', 'ชาย (คน)', 'หญิง (คน)'].concat(other ? ['ไม่ระบุเพศ (คน)'] : [], [GOAL + ' (คน)', 'ครอบคลุม (%)']);
+  var raw = function (x) { return [x.cum, x.day, x.male, x.female].concat(other ? [x.other] : [], [x.goal, x.cov]); };
+  var shown = function (x) { var v = raw(x); v[v.length - 1] = has(x.cov) ? fmt(x.cov) + '%' : null; return v; };
+  var wrap = add(el, 'ig-grid');
+  el.insertBefore(wrap, el.firstChild); // อยู่บนสุดของแท็บ เหนือแถบช่วงวันที่
+  var tools = add(wrap, 'tools', '<button type="button" class="btn btn-soft ig-png"><i class="fa-solid fa-image"></i> บันทึกเป็นรูปภาพ</button> <button type="button" class="btn btn-xlsx ig-xlsx"><i class="fa-solid fa-file-excel"></i> ส่งออกข้อมูลสรุป</button>');
+  add(wrap, '', window.HCInfographic.render({
+    network: 'เครือข่ายบริการสุขภาพอำเภอแม่สะเรียง', title: 'รายงานความก้าวหน้า', subtitle: 'ลงทะเบียนตรวจสุขภาพ', highlight: 'ของขวัญปีใหม่',
+    asOf: window.HCInfographic.asOf(at),
+    cum: { label: 'ยอดสะสมทั้งหมด', value: t.cum, note: GOAL + ' ' + fmt(t.goal) + ' คน · ครอบคลุม ' + (has(t.cov) ? fmt(t.cov) + '%' : 'N/A') },
+    day: { label: isToday ? 'ยอดวันนี้' : 'ยอดวันล่าสุดของข้อมูล', value: t.day, note: HCCore.thaiDate(ds.dates[last]) + (ds.partial_date === ds.dates[last] ? ' (ยังไม่ครบวัน)' : '') },
+    sex: { male: t.male, female: t.female, other: t.other },
+    ages: ages,
+    table: { title: 'ข้อมูลแยกตามสถานบริการ', columns: columns, rows: rows.map(function (r) { return { name: r.u.name, hospital: r.u.type === 'โรงพยาบาล', cells: shown(r.x) }; }), total: shown(t) },
+    foot: ['ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) สะสม ' + span + ' · ' + GOAL + ' ของประชากร Type 1 + 3 · N/A = ไม่มีข้อมูลในต้นทาง', 'ที่มา: Doctor Assist กระทรวงสาธารณสุข', SITE.credit]
+  }));
+  tools.querySelector('.ig-png').onclick = function () { window.HCInfographic.savePng('igShot', 'summary-maesariang-' + ds.dates[last] + '.png'); };
+  tools.querySelector('.ig-xlsx').onclick = function () {
+    xlsx([['สถานบริการ'].concat(columns)].concat(rows.map(function (r) { return [r.u.name].concat(raw(r.x)); }), [['ยอดรวม'].concat(raw(t))], [[]], [['กลุ่มอายุ', 'ลงทะเบียนจริง (คน)']],
+      ages.map(function (g) { return [g.label, g.value]; })), 'summary-maesariang-' + ds.dates[last]);
+  };
+  var lines = [];
+  var withAge = ages.filter(function (g) { return has(g.value); });
+  if (withAge.length && has(t.cum) && t.cum > 0) {
+    var top = withAge.reduce(function (a, b) { return b.value > a.value ? b : a; });
+    lines.push('กลุ่มอายุที่ลงทะเบียนมากที่สุดคือ ' + top.label + ' ' + fmt(top.value) + ' คน คิดเป็นร้อยละ ' + fmt(pctOf(top.value, t.cum)) + ' ของยอดสะสม');
+    if (has(t.female)) lines.push('เพศหญิงคิดเป็นร้อยละ ' + fmt(pctOf(t.female, t.cum)) + ' ของยอดสะสม');
+  }
+  var covered = rows.filter(function (r) { return has(r.x.cov); }).sort(function (a, b) { return b.x.cov - a.x.cov; });
+  if (covered.length > 1) lines.push('ความครอบคลุมรายหน่วยสูงสุด ' + covered[0].u.name + ' ร้อยละ ' + fmt(covered[0].x.cov) + ' ต่ำสุด ' + covered[covered.length - 1].u.name + ' ร้อยละ ' + fmt(covered[covered.length - 1].x.cov));
+  if (lines.length) analysisBox(add(wrap, 'card'), lines);
+}
 function overview(el, data, range) {
   var keys = ['status', 'utype', 'unit', 'ttype', 'gender', 'age'];
-  begin(el, data, keys);
+  only(keys);
+  infoCard(el, data);
+  filters(el, data, keys);
   var f = filterObj(data, range);
   notes(el, data, f);
   summaryKpis(el, data, f);
