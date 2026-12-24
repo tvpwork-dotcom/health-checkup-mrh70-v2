@@ -1,0 +1,65 @@
+const { chromium } = require('playwright');
+const http = require('http'), fs = require('fs'), path = require('path'), assert = require('assert');
+const root = path.join(__dirname, '../docs'), nm = path.join(__dirname, '../node_modules');
+const fixture = fs.readFileSync(path.join(__dirname, 'fixtures/public-summary.json'));
+const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs-plugin-datalabels/dist/chartjs-plugin-datalabels.min.js', 'xlsx': 'xlsx/dist/xlsx.full.min.js' };
+(async () => {
+  const server = http.createServer((q, r) => {
+    const p = path.join(root, q.url.split('?')[0] === '/' ? 'index.html' : q.url.split('?')[0]);
+    if (!fs.existsSync(p)) { r.writeHead(404); return r.end(); }
+    r.writeHead(200, { 'content-type': { '.js': 'text/javascript', '.html': 'text/html', '.json': 'application/json' }[path.extname(p)] || 'text/plain' });
+    r.end(fs.readFileSync(p));
+  });
+  await new Promise((ok) => server.listen(0, ok));
+  const base = `http://localhost:${server.address().port}/`;
+  const browser = await chromium.launch();
+  const open = async (offline, width) => {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.route(/^https:/, (route) => {
+      const url = route.request().url();
+      if (url.endsWith('public-summary.json')) return offline ? route.abort() : route.fulfill({ body: fixture, contentType: 'application/json' });
+      const lib = Object.keys(LIBS).find((k) => url.includes(k));
+      return lib ? route.fulfill({ path: path.join(nm, LIBS[lib]), contentType: 'text/javascript' }) : route.abort();
+    });
+    await page.goto(base);
+    await page.waitForSelector('#cats a');
+    return { page, errors };
+  };
+  for (const width of [1440, 390]) {
+    const { page, errors } = await open(false, width);
+    const tabs = await page.evaluate(() => TABS.flatMap((t) => t.pages.map((p) => t.id + '/' + p.id)));
+    for (const tab of tabs) {
+      await page.evaluate((h) => { location.hash = h; render(); }, tab);
+      assert.ok(await page.locator('#content .card').count(), tab);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'ล้นจอ ' + width + ' ' + tab);
+    }
+    assert.deepEqual(errors, []);
+    console.log('ok ทุกแท็บ', tabs.length, 'หน้า ที่ความกว้าง', width);
+  }
+  const { page } = await open(false, 1440);
+  const ds = JSON.parse(fixture), ms = ds.units.filter((u) => u.district === 'แม่สะเรียง' && u.in_source);
+  const active = ms.reduce((s, u) => s + u.total - u.cancelled, 0);
+  const first = () => page.locator('.kpi-value').first().innerText();
+  assert.equal(await first(), active.toLocaleString('th-TH'));
+  await page.locator('.fx select').nth(2).selectOption('06863');
+  assert.equal(await first(), 'N/A');
+  console.log('ok ยอดแม่สะเรียงตรงกับ JSON และหน่วยไม่มีข้อมูลเป็น N/A', active);
+  await page.locator('.fx select').nth(2).selectOption('');
+  await page.getByRole('button', { name: 'วันล่าสุด', exact: true }).click();
+  const day = ms.reduce((s, u) => s + u.d.at(-1) - u.dc.at(-1), 0);
+  assert.equal(await first(), day.toLocaleString('th-TH'));
+  const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.btn-xlsx').first().click()]);
+  assert.ok(download.suggestedFilename().endsWith('.xlsx'));
+  console.log('ok ตัวกรองวันที่และส่งออก Excel');
+  const off = await open(true, 1440);
+  assert.match(await off.page.locator('#content').innerText(), /N\/A/);
+  console.log('ok แหล่งข้อมูลล่มขึ้น N/A');
+  if (process.env.SHOTS) for (const [tab, file] of [['overview/summary', 'overview'], ['result/age', 'age'], ['monitor/month', 'month']]) {
+    await page.evaluate((h) => { PICK.from = null; location.hash = h; render(); }, tab);
+    await page.waitForTimeout(1200);
+    await page.screenshot({ path: path.join(process.env.SHOTS, file + '.png') });
+  }
+  await browser.close(); server.close();
+})().catch((e) => { console.error(e); process.exit(1); });
