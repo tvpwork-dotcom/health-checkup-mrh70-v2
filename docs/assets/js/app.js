@@ -6,12 +6,12 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพและยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.3.0'
+  version: '1.4.0'
 };
 var DATE_FILTER = true;
 var BASE = 'แม่สะเรียง';
 var F = { status: 'active', unit: '', utype: '', gender: '', age: -1, ttype: '13', district: '' };
-var SEL = { perf: '', grain: '', week: '', month: '', quarter: '', half: '' };
+var SEL = { grain: '', week: '', month: '', quarter: '', half: '' };
 
 async function fetchJson(url) {
   var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 15000);
@@ -352,25 +352,39 @@ function csvText(aoa, sep) {
     }).join(sep);
   }).join('\r\n');
 }
-/** o = { title, sub, cov, pick: ฟังก์ชันสร้างตัวเลือกบนแถบเครื่องมือ } แสดงเฉพาะวันที่มีข้อมูล */
+/** เปิดแท็บ Monitor ตามช่วงเวลา ของช่วงที่มีวันที่ d */
+function openPeriod(page, d) {
+  if (page !== 'range') SEL[page] = MSCalc.buckets([d], 0, 0, page)[0].key;
+  location.hash = 'monitor/' + page;
+}
+/** o = { title, sub, cov, grain: 'day'|'week' } แสดงเฉพาะวันที่มีข้อมูล หัวคอลัมน์กดไปหน้ารายสัปดาห์ */
 function calendar(g, data, days, o) {
   var cov = o.cov, s = msScope(data), bins = cov ? COV_BINS : COUNT_BINS, unit = cov ? '%' : 'คน';
   var idx = days.map(function (d) { return data.dates.indexOf(d); }).filter(function (i) { return i >= 0; });
   var body = card(g, { title: o.title, sub: o.sub, col: 12, color: 'blue' });
   if (!idx.length) { add(body, 'state-box', 'ยังไม่มีข้อมูล (N/A)'); return; }
+  var weekly = o.grain === 'week', per = weekly ? 'สัปดาห์' : 'วัน';
+  var short = function (d) { return HCCore.thaiDate(d, true) + ' ' + String(Number(d.slice(0, 4)) + 543).slice(2); };
+  var cols = (weekly ? MSCalc.buckets(data.dates, idx[0], idx[idx.length - 1], 'week') : idx.map(function (i) { return { idx: [i] }; })).map(function (b) {
+    var from = data.dates[b.idx[0]], to = data.dates[b.idx[b.idx.length - 1]], w = new Date(from + 'T00:00:00Z').getUTCDay();
+    return { idx: b.idx, from: from, partial: b.idx.some(function (i) { return data.dates[i] === data.ds.partial_date; }),
+      weekend: !weekly && (w === 0 || w === 6), label: weekly ? short(from) + ' – ' + short(to) : short(from),
+      head: weekly ? Number(from.slice(8)) + '–' + Number(to.slice(8)) : String(Number(from.slice(8))),
+      small: (weekly && from.slice(0, 7) !== to.slice(0, 7) ? HCCore.thaiDate(from, true).replace(/^\d+ /, '') + '–' : '') + short(to).replace(/^\d+ /, '') };
+  });
   var rows = msUnits(data).map(function (u) {
     var one = { name: u.name, e: u, tg: targetUnits(data, BASE, u.code) };
-    return { name: u.name, values: idx.map(function (i) { return measure(one, [i], cov); }), total: measure(one, cov ? [idx[idx.length - 1]] : idx, cov) };
+    return { name: u.name, values: cols.map(function (c) { return measure(one, c.idx, cov); }), total: measure(one, cov ? [idx[idx.length - 1]] : idx, cov) };
   }).sort(function (a, b) { return (b.total === null ? -1 : b.total) - (a.total === null ? -1 : a.total); });
-  var day = idx.map(function (i) { return measure(s, [i], cov); });
+  var day = cols.map(function (c) { return measure(s, c.idx, cov); });
   var total = measure(s, cov ? [idx[idx.length - 1]] : idx, cov);
   var foot = F.unit ? 'รวม' : 'รวมทั้งอำเภอ';
   var sumHead = cov ? 'สะสม' : F.status === 'active' ? 'รวมจริง' : 'รวม';
-  var dates = idx.map(function (i) { return data.dates[i]; });
-  var aoa = [['หน่วยบริการ', sumHead].concat(dates.map(function (d) { return HCCore.thaiDate(d, true); }))]
+  var labels = cols.map(function (c) { return c.label; });
+  var aoa = [['หน่วยบริการ', sumHead].concat(labels)]
     .concat(rows.map(function (r) { return [r.name, r.total].concat(r.values); }), [[foot, total].concat(day)]);
   var bar = add(body, 'heat-tools');
-  if (o.pick) o.pick(bar); else add(bar, 'heat-space');
+  add(bar, 'heat-space');
   [['Excel', function () { xlsx(aoa.map(function (r) { return r.map(function (v) { return v === null ? 'N/A' : HCCore.safeCell(v); }); }), o.name); }],
     ['CSV', function () {
       var a = document.createElement('a');
@@ -384,48 +398,54 @@ function calendar(g, data, days, o) {
     b.onclick = function () { x[1](b); };
     bar.appendChild(b);
   });
-  add(body, 'heat-legend', '<span class="lg-title">' + esc(cov ? 'ความครอบคลุมสะสม ณ สิ้นวัน' : statusLabel() + 'ต่อวัน (คน)') + '</span><span><i class="l0"></i>0</span>' +
+  add(body, 'heat-legend', '<span class="lg-title">' + esc(cov ? 'ความครอบคลุมสะสม ณ สิ้น' + per : statusLabel() + 'ต่อ' + per + ' (คน)') + '</span><span><i class="l0"></i>0</span>' +
     bins.map(function (b, i) { return '<span><i class="l' + (i + 1) + '"></i>' + b[1] + '</span>'; }).join('') + '<span><i class="na">–</i>ไม่มีข้อมูล</span>');
-  var weekend = function (d) { var w = new Date(d + 'T00:00:00Z').getUTCDay(); return w === 0 || w === 6 ? ' class="we"' : ''; };
-  var head = '<tr><th class="name">หน่วยบริการ</th><th class="sumcol">' + sumHead + '<small class="th-my">' + (cov ? 'ล่าสุด' : 'ช่วงที่แสดง') + '</small></th>' + dates.map(function (d) {
-    return '<th' + weekend(d) + ' title="' + esc(HCCore.thaiDate(d)) + '">' + Number(d.slice(8)) + '<small class="th-my">' + esc(HCCore.thaiDate(d, true).replace(/^\d+ /, '') + ' ' + String(Number(d.slice(0, 4)) + 543).slice(2)) + (d === data.ds.partial_date ? ' *' : '') + '</small></th>';
+  var head = '<tr><th class="name">หน่วยบริการ</th><th class="sumcol">' + sumHead + '<small class="th-my">' + (cov ? 'ล่าสุด' : 'ช่วงที่แสดง') + '</small></th>' + cols.map(function (c) {
+    return '<th' + (c.weekend ? ' class="we"' : '') + '><button type="button" class="th-link" data-date="' + c.from + '" title="' + esc('ดูรายสัปดาห์ · ' + c.label) + '">' + c.head + '<small class="th-my">' + esc(c.small) + (c.partial ? ' *' : '') + '</small></button></th>';
   }).join('') + '</tr>';
   var rowsHtml = rows.map(function (r) {
     return '<tr><th class="name">' + esc(r.name) + '</th><td class="sumcol">' + esc(fmt(r.total)) + '</td>' + r.values.map(function (v, k) {
       if (v === null) return '<td class="na" title="ไม่มีข้อมูล">–</td>';
-      return '<td class="l' + heatLevel(v, bins) + '" title="' + esc(r.name + ' · ' + HCCore.thaiDate(dates[k]) + ' · ' + fmt(v) + ' ' + unit) + '">' + (v ? esc(fmt(v)) : '') + '</td>';
+      return '<td class="l' + heatLevel(v, bins) + '" title="' + esc(r.name + ' · ' + labels[k] + ' · ' + fmt(v) + ' ' + unit) + '">' + (v ? esc(fmt(v)) : '') + '</td>';
     }).join('') + '</tr>';
   }).join('');
   var footHtml = '<tr><th class="name">' + foot + '</th><td class="sumcol">' + esc(fmt(total)) + '</td>' + day.map(function (v) { return '<td>' + (v === null ? '–' : esc(fmt(v))) + '</td>'; }).join('') + '</tr>';
   add(body, 'heat-wrap', '<table class="heat"><thead>' + head + '</thead><tbody>' + rowsHtml + '</tbody><tfoot>' + footHtml + '</tfoot></table>');
-  add(body, 'card-sub', 'หัวตารางสีอ่อน = เสาร์–อาทิตย์' + (dates.indexOf(data.ds.partial_date) >= 0 ? ' · * วันที่ยังไม่จบวัน' : '') + ' · แสดงเฉพาะวันที่มีข้อมูล');
-  analysisBox(body, MSCalc.analyze(dates.map(function (d) { return HCCore.thaiDate(d, true); }), day, { unit: unit, time: true, cumulative: cov })
+  Array.prototype.forEach.call(body.querySelectorAll('.th-link'), function (b) { b.onclick = function () { openPeriod('week', b.getAttribute('data-date')); }; });
+  add(body, 'card-sub', (weekly ? 'สัปดาห์เริ่มวันจันทร์ นับเฉพาะวันในช่วงที่เลือก' : 'หัวตารางสีอ่อน = เสาร์–อาทิตย์') + (cols.some(function (c) { return c.partial; }) ? ' · * มีวันที่ยังไม่จบวัน' : '') + ' · กดหัวคอลัมน์เพื่อดูรายสัปดาห์');
+  analysisBox(body, MSCalc.analyze(labels, day, { unit: unit, time: true, cumulative: cov })
     .concat(MSCalc.analyze(rows.map(function (r) { return r.name; }), rows.map(function (r) { return r.total; }), { unit: unit, cumulative: cov }).map(function (t) { return 'รายหน่วยบริการ · ' + t; })));
 }
 
-/* ---------- แท็บแรก: Monitor ผลการดำเนินงาน (ปฏิทินรายเดือนเต็มหน้า) ---------- */
-function perf(el, data) {
+/* ---------- แท็บแรก: Monitor ผลการดำเนินงาน (ปฏิทินเต็มหน้า ตามช่วงวันที่) ---------- */
+function perf(el, data, range) {
   F = { status: 'active', unit: '', utype: '', gender: '', age: -1, ttype: '13', district: '' };
-  var groups = MSCalc.buckets(data.dates, 0, data.dates.length - 1, 'month');
-  if (!groups.some(function (b) { return b.key === SEL.perf; })) SEL.perf = groups[groups.length - 1].key;
-  var cur = groups.filter(function (b) { return b.key === SEL.perf; })[0];
-  var days = cur.idx.map(function (i) { return data.dates[i]; });
-  var s = msScope(data), p = HCCore.parts(s.e, data.ds, { i0: cur.idx[0], i1: cur.idx[cur.idx.length - 1], age: -1, gender: '' });
-  var label = HCCore.thaiDate(cur.key + '-01').replace(/^\d+ /, '');
+  var f = filterObj(data, range), idx = [];
+  for (var i = f.i0; i <= f.i1; i++) idx.push(i);
+  var days = idx.map(function (k) { return data.dates[k]; }), grain = MSCalc.autoGrain(range.from, range.to) === 'day' ? 'day' : 'week';
+  var s = msScope(data), p = HCCore.parts(s.e, data.ds, { i0: f.i0, i1: f.i1, age: -1, gender: '' });
+  var label = HCCore.thaiDate(range.from) + ' ถึง ' + HCCore.thaiDate(range.to);
+  var links = add(el, 'period-links', '<span class="flabel">ดูตามช่วงเวลา</span>');
+  PERIODS.forEach(function (x) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn btn-soft'; b.textContent = x[1];
+    b.onclick = function () { openPeriod(x[0], range.to); };
+    links.appendChild(b);
+  });
   var g = grid(el);
-  calendar(g, data, days, { cov: false, name: 'calendar-' + cur.key, title: 'ปฏิทินการลงทะเบียนจริงรายวัน อำเภอแม่สะเรียง',
-    sub: 'เดือน' + label + ' · ตัวเลขในปฏิทินคือยอดลงทะเบียนจริง ไม่รวมยกเลิก · จริง ' + fmt(p && p.total - p.cancelled) + ' คน (ก่อนหักยกเลิก ' + fmt(p && p.total) + ' · ยกเลิก ' + fmt(p && p.cancelled) + ')',
-    pick: function (bar) { select(bar, 'เดือน', SEL.perf, groups.slice().reverse().map(function (b) { return [b.key, HCCore.thaiDate(b.key + '-01').replace(/^\d+ /, '')]; }), function (v) { SEL.perf = v; }); bar.lastChild.className = 'fx month-pick'; } });
+  calendar(g, data, days, { cov: false, grain: grain, name: 'calendar-' + range.from + '_' + range.to,
+    title: 'ปฏิทินการลงทะเบียนจริง' + (grain === 'day' ? 'รายวัน' : 'รายสัปดาห์') + ' อำเภอแม่สะเรียง',
+    sub: label + ' · ตัวเลขในปฏิทินคือยอดลงทะเบียนจริง ไม่รวมยกเลิก · จริง ' + fmt(p && p.total - p.cancelled) + ' คน (ก่อนหักยกเลิก ' + fmt(p && p.total) + ' · ยกเลิก ' + fmt(p && p.cancelled) + ')' });
   var log = [];
-  cur.idx.slice().reverse().forEach(function (i) {
+  idx.slice().reverse().forEach(function (i) {
     msUnits(data).forEach(function (u) {
       log.push([HCCore.thaiDate(data.dates[i], true), u.name, MSCalc.sumAt(u, [i], 'total'), MSCalc.sumAt(u, [i], 'active'), MSCalc.sumAt(u, [i], 'cancelled')]);
     });
   });
-  var body = card(g, { title: 'ตารางข้อมูลแยกรายวัน', sub: 'ทุกหน่วยบริการ · เดือน' + label + ' (คน)', col: 12, color: 'teal' });
-  table(body, { name: 'daily-' + cur.key, head: ['วันที่', 'หน่วยบริการ', 'ก่อนหักยกเลิก', 'ลงทะเบียนจริง', 'ยกเลิก'], rows: log });
+  var body = card(g, { title: 'ตารางข้อมูลแยกรายวัน', sub: 'ทุกหน่วยบริการ · ' + label + ' (คน)', col: 12, color: 'teal' });
+  table(body, { name: 'daily-' + range.from + '_' + range.to, head: ['วันที่', 'หน่วยบริการ', 'ก่อนหักยกเลิก', 'ลงทะเบียนจริง', 'ยกเลิก'], rows: log });
   var units = msUnits(data);
-  analysisBox(body, MSCalc.analyze(units.map(function (u) { return u.name; }), units.map(function (u) { return MSCalc.sumAt(u, cur.idx, 'cancelled'); }), { unit: 'คน' })
+  analysisBox(body, MSCalc.analyze(units.map(function (u) { return u.name; }), units.map(function (u) { return MSCalc.sumAt(u, idx, 'cancelled'); }), { unit: 'คน' })
     .map(function (t) { return 'ยอดยกเลิกรายหน่วย · ' + t; }));
 }
 
@@ -480,7 +500,7 @@ function periodPages(cov, graph) {
   return PERIODS.map(function (p) { return { id: p[0], title: p[1], noDates: p[0] !== 'range', render: periodPage(p[0], cov, graph) }; });
 }
 var TABS = [
-  { id: 'perf', title: 'Monitor ผลการดำเนินงาน', sub: 'ปฏิทินรายวัน', icon: 'fa-calendar-days', pages: [{ id: 'calendar', title: 'ปฏิทินรายวัน', noDates: true, render: perf }] },
+  { id: 'perf', title: 'Monitor ผลการดำเนินงาน', sub: 'ปฏิทินตามช่วงวันที่', icon: 'fa-calendar-days', pages: [{ id: 'calendar', title: 'ปฏิทิน', render: perf }] },
   { id: 'overview', title: 'ภาพรวม', sub: 'อำเภอแม่สะเรียง', icon: 'fa-chart-pie', pages: [{ id: 'summary', title: 'สรุปภาพรวม', render: overview }] },
   { id: 'result', title: 'ผลการดำเนินงาน', sub: 'เทียบอำเภอในจังหวัด', icon: 'fa-scale-balanced', pages: [
     { id: 'district', title: 'เปรียบเทียบอำเภอ', render: compareDistricts },

@@ -13,13 +13,13 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   await new Promise((ok) => server.listen(0, ok));
   const base = `http://localhost:${server.address().port}/`;
   const browser = await chromium.launch();
-  const open = async (offline, width) => {
+  const open = async (offline, width, body = fixture) => {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route(/^https:/, (route) => {
       const url = route.request().url();
-      if (url.endsWith('public-summary.json')) return offline ? route.abort() : route.fulfill({ body: fixture, contentType: 'application/json' });
+      if (url.endsWith('public-summary.json')) return offline ? route.abort() : route.fulfill({ body, contentType: 'application/json' });
       const lib = Object.keys(LIBS).find((k) => url.includes(k));
       return lib ? route.fulfill({ path: path.join(nm, LIBS[lib]), contentType: 'text/javascript' }) : route.abort();
     });
@@ -66,6 +66,21 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.equal(await page.locator('#cats a.ext').getAttribute('href'), 'https://person-hdc-mhs1.datamindsets.net/');
   assert.equal(await page.locator('#cats a.ext').count(), 1);
   console.log('ok เมนู Dashboard ข้อมูลประชากร');
+  // ช่วงเกินหนึ่งเดือน: ข้อมูลสมมุติสำหรับทดสอบเท่านั้น (ต่อวันที่ออกไป 16 วัน หน่วยละ 1 คนต่อวัน)
+  const long = JSON.parse(fixture);
+  for (let i = 0; i < 16; i++) long.dates.push(new Date(Date.parse(long.dates.at(-1)) + 86400000).toISOString().slice(0, 10));
+  long.units.filter((u) => u.in_source).forEach((u) => { for (let i = 0; i < 16; i++) { u.d.push(1); u.dc.push(0); } u.total += 16; });
+  const wk = await open(false, 1440, JSON.stringify(long));
+  assert.match(await wk.page.locator('#content .card h3').first().innerText(), /รายสัปดาห์/);
+  assert.ok(await wk.page.locator('table.heat thead .th-link').count() <= 7);
+  assert.equal(await wk.page.locator('table.heat tfoot td.sumcol').innerText(), (active + 16 * ms.length).toLocaleString('th-TH'));
+  await wk.page.locator('table.heat thead .th-link').first().click();
+  await wk.page.waitForFunction(() => location.hash === '#monitor/week' && document.querySelector('table.heat'));
+  await wk.page.evaluate(() => { location.hash = 'perf/calendar'; render(); });
+  await wk.page.getByRole('button', { name: 'รายเดือน', exact: true }).click();
+  await wk.page.waitForFunction(() => location.hash === '#monitor/month');
+  assert.deepEqual(wk.errors, []);
+  console.log('ok เกินหนึ่งเดือนแสดงรายสัปดาห์ และลิงก์ไปแท็บรายสัปดาห์/รายเดือนได้');
   const off = await open(true, 1440);
   assert.match(await off.page.locator('#content').innerText(), /N\/A/);
   console.log('ok แหล่งข้อมูลล่มขึ้น N/A');
