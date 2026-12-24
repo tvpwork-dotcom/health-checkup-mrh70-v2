@@ -6,6 +6,7 @@ var MSCalc = (function (core) {
   var GRAINS = [['day', 'รายวัน'], ['week', 'รายสัปดาห์'], ['month', 'รายเดือน'], ['quarter', 'รายไตรมาส'],
     ['half', 'ราย 6 เดือน'], ['y1', 'ราย 1 ปี'], ['y3', 'ราย 3 ปี'], ['y5', 'ราย 5 ปี']];
   var BASE_FY = 2570;
+  var GOAL_PCT = 30;
 
   /** เป้าหมายรวมของหน่วยที่ส่งมา f = {type:'13'|'1'|'3', gender:''|'male'|'female'|'unknown', age:-1..6} */
   function target(units, f) {
@@ -20,6 +21,8 @@ var MSCalc = (function (core) {
     });
     return s;
   }
+  /** เป้าหมายดำเนินงาน = ร้อยละ GOAL_PCT ของประชากร ปัดเป็นจำนวนคน */
+  function goal(pop) { return pop === null ? null : Math.round(pop * GOAL_PCT / 100); }
   /** ปีงบประมาณ (ต.ค.–ก.ย.) ไตรมาส และครึ่งปี */
   function fiscal(month) {
     var y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
@@ -76,7 +79,7 @@ var MSCalc = (function (core) {
     return sumAt(e, idx, status);
   }
 
-  return { GRAINS: GRAINS, target: target, fiscal: fiscal, monthLabel: monthLabel, weekStart: weekStart, buckets: buckets,
+  return { GRAINS: GRAINS, GOAL_PCT: GOAL_PCT, target: target, goal: goal, fiscal: fiscal, monthLabel: monthLabel, weekStart: weekStart, buckets: buckets,
     autoGrain: autoGrain, periodMonths: periodMonths, sumAt: sumAt, cumAt: cumAt };
 })(typeof HCCore !== 'undefined' ? HCCore : require('./core.js'));
 if (typeof module !== 'undefined' && module.exports) module.exports = MSCalc;

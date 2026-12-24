@@ -26,6 +26,11 @@ test('หน่วยที่ไม่มีในต้นทางได้ n
   const u = ms.find((x) => !x.in_source);
   assert.equal(calc.sumAt(u, [0], 'total'), null);
 });
+test('เป้าหมายดำเนินงาน 30% ของประชากร', () => {
+  assert.equal(calc.goal(42843), 12853);
+  assert.equal(calc.goal(0), 0);
+  assert.equal(calc.goal(null), null);
+});
 test('ปีงบประมาณ ไตรมาส และการเลือกความละเอียด', () => {
   assert.deepEqual(calc.fiscal('2026-10'), { fy: 2570, q: 1, half: 1 });
   assert.deepEqual(calc.fiscal('2027-09'), { fy: 2570, q: 4, half: 2 });

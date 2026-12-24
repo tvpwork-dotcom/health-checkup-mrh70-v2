@@ -5,8 +5,8 @@ var SITE = {
   icon:    'fa-heart-pulse',
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพและยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
-  tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ ประชากรเป้าหมาย · เขตเวลา Asia/Bangkok',
-  version: '1.0.0'
+  tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
+  version: '1.1.0'
 };
 var DATE_FILTER = true;
 var BASE = 'แม่สะเรียง';
@@ -46,7 +46,10 @@ function targetUnits(data, district, code) {
     return (!district || u.district === district) && (!code || c === code) && (!F.utype || u.type === F.utype);
   }).map(function (c) { return data.tg.units[c]; });
 }
-function tgt(list, over) { return MSCalc.target(list, Object.assign({ type: F.ttype, gender: F.gender, age: F.age }, over || {})); }
+function pop(list, over) { return MSCalc.target(list, Object.assign({ type: F.ttype, gender: F.gender, age: F.age }, over || {})); }
+/** เป้าหมาย 30% ของประชากร ใช้เป็นตัวหารความครอบคลุมทุกจุด */
+function tgt(list, over) { return MSCalc.goal(pop(list, over)); }
+var GOAL = 'เป้าหมาย ' + MSCalc.GOAL_PCT + '%';
 /** หน่วยเดียว หรือผลรวมของอำเภอ พร้อมเป้าหมาย */
 function scope(data, district, code) {
   var list = unitsOf(data, district).filter(function (u) { return !code || u.code === code; });
@@ -87,7 +90,7 @@ function filters(el, data, keys) {
     district: function () {
       select(bar, 'อำเภอที่เปรียบเทียบ', F.district, [['', 'ทุกอำเภอ']].concat(HCCore.DISTRICTS.map(function (d) { return [d, d]; })), function (v) { F.district = v; });
     },
-    ttype: function () { select(bar, 'ประชากรเป้าหมาย', F.ttype, [['13', 'Type 1 + 3'], ['1', 'Type 1'], ['3', 'Type 3']], function (v) { F.ttype = v; }); },
+    ttype: function () { select(bar, 'ฐานประชากร', F.ttype, [['13', 'Type 1 + 3'], ['1', 'Type 1'], ['3', 'Type 3']], function (v) { F.ttype = v; }); },
     gender: function () { select(bar, 'เพศ', F.gender, [['', 'ทุกเพศ'], ['male', 'ชาย'], ['female', 'หญิง']], function (v) { F.gender = v; if (v) F.age = -1; }); },
     age: function () {
       select(bar, 'กลุ่มอายุ', F.age, [[-1, 'ทุกกลุ่มอายุ']].concat(HCCore.AGES.map(function (a, i) { return [i, a + ' ปี']; })), function (v) { F.age = Number(v); if (F.age >= 0) F.gender = ''; });
@@ -115,7 +118,7 @@ function notes(el, data, f, extra) {
   var lim = HCCore.filterLimits(data.ds, f);
   var missing = msUnits(data).filter(function (u) { return !u.in_source; }).map(function (u) {
     var t = tgt(targetUnits(data, BASE, u.code));
-    return u.name + ' ไม่ปรากฏในต้นทาง แสดงผลงานเป็น N/A' + (t === null ? '' : ' (เป้าหมาย ' + fmt(t) + ' คน ยังนับรวมในเป้าหมายอำเภอ)');
+    return u.name + ' ไม่ปรากฏในต้นทาง แสดงผลงานเป็น N/A' + (t === null ? '' : ' (' + GOAL + ' = ' + fmt(t) + ' คน ยังนับรวมในเป้าหมายอำเภอ)');
   });
   note(el, [!data.tg && 'โหลดไฟล์เป้าหมายไม่ได้ ความครอบคลุมแสดง N/A', !lim.ok && 'N/A: ' + lim.reason,
     data.ds.partial_date && f.i1 === data.dates.indexOf(data.ds.partial_date) && 'ข้อมูลวันที่ ' + HCCore.thaiDate(data.ds.partial_date) + ' ยังไม่ครบวัน']
@@ -133,7 +136,8 @@ function summaryKpis(el, data, f) {
   var all = HCCore.parts(s.e, data.ds, f);
   kpis(el, [
     { title: statusLabel() + ' · ' + s.name, value: v, unit: 'คน', icon: 'fa-user-check' },
-    { title: 'ประชากรเป้าหมาย', value: t, unit: 'คน', icon: 'fa-users' },
+    { title: 'ประชากรทั้งหมด', value: pop(s.tg), unit: 'คน', icon: 'fa-people-group' },
+    { title: GOAL + ' ของประชากร', value: t, unit: 'คน', icon: 'fa-users' },
     { title: 'ความครอบคลุม', value: pctOf(v, t), unit: 'ร้อยละ', icon: 'fa-bullseye', pct: pctOf(v, t) },
     { title: 'ยกเลิก', value: all ? all.cancelled : null, unit: 'คน', icon: 'fa-user-xmark' }
   ]);
@@ -151,7 +155,7 @@ function overview(el, data, range) {
   var cov = units.map(function (u, i) { return pctOf(values[i], tgt(targetUnits(data, BASE, u.code))); });
   chart(card(g, { title: 'ผลงานรายหน่วยบริการ', sub: statusLabel() + ' (คน)', col: 6, color: 'blue' }),
     { type: 'bar', name: 'overview-units', labels: names, sets: [{ label: statusLabel(), data: values }], analysis: extremes(names, values, 'คน') });
-  chart(card(g, { title: 'ความครอบคลุมรายหน่วยบริการ', sub: 'ร้อยละของประชากรเป้าหมาย', col: 6, color: 'teal' }),
+  chart(card(g, { title: 'ความครอบคลุมรายหน่วยบริการ', sub: 'ร้อยละของ' + GOAL, col: 6, color: 'teal' }),
     { type: 'bar', name: 'overview-coverage', labels: names, sets: [{ label: 'ร้อยละ', data: cov, color: '#14B8A6' }], analysis: extremes(names, cov, '%') });
   var s = msScope(data), days = [];
   for (var i = f.i0; i <= f.i1; i++) days.push(i);
@@ -168,24 +172,24 @@ function compareDistricts(el, data, range) {
   notes(el, data, f, ['ฐานเปรียบเทียบคืออำเภอแม่สะเรียง ส่วนต่าง = อำเภอนั้น − แม่สะเรียง']);
   var rows = districtNames().map(function (d) {
     var s = scope(data, d), v = valueOf(data, s.e, f), t = tgt(s.tg);
-    return { name: d, v: v, t: t, c: pctOf(v, t) };
+    return { name: d, v: v, p: pop(s.tg), t: t, c: pctOf(v, t) };
   });
   var base = rows[0], labels = rows.map(function (r) { return r.name; });
   var diff = function (a, b) { return has(a) && has(b) ? Math.round((a - b) * 100) / 100 : null; };
   var g = grid(el);
   chart(card(g, { title: 'ผลงานรายอำเภอ', sub: statusLabel() + ' (คน) · แม่สะเรียงสีส้ม', col: 6, color: 'blue' }),
     { type: 'bar', name: 'district-count', labels: labels, sets: [{ label: statusLabel(), data: rows.map(function (r) { return r.v; }), color: barColors(labels) }], analysis: extremes(labels, rows.map(function (r) { return r.v; }), 'คน') });
-  chart(card(g, { title: 'ความครอบคลุมรายอำเภอ', sub: 'ร้อยละ · แม่สะเรียงสีส้ม', col: 6, color: 'teal' }),
+  chart(card(g, { title: 'ความครอบคลุมรายอำเภอ', sub: 'ร้อยละของ' + GOAL + ' · แม่สะเรียงสีส้ม', col: 6, color: 'teal' }),
     { type: 'bar', name: 'district-coverage', labels: labels, sets: [{ label: 'ร้อยละ', data: rows.map(function (r) { return r.c; }), color: barColors(labels) }], analysis: extremes(labels, rows.map(function (r) { return r.c; }), '%') });
   table(card(g, { title: 'ตารางเปรียบเทียบกับแม่สะเรียง', col: 12, color: 'purple' }), { name: 'district-compare',
-    head: ['อำเภอ', 'ผลงาน', 'ส่วนต่างผลงาน', 'เป้าหมาย', 'ความครอบคลุม (%)', 'ส่วนต่างความครอบคลุม (จุด)'],
-    rows: rows.map(function (r) { return [r.name, r.v, diff(r.v, base.v), r.t, r.c, diff(r.c, base.c)]; }) });
+    head: ['อำเภอ', 'ผลงาน', 'ส่วนต่างผลงาน', 'ประชากรทั้งหมด', GOAL, 'ความครอบคลุม (%)', 'ส่วนต่างความครอบคลุม (จุด)'],
+    rows: rows.map(function (r) { return [r.name, r.v, diff(r.v, base.v), r.p, r.t, r.c, diff(r.c, base.c)]; }) });
 }
 function compareAges(el, data, range) {
   var keys = ['status', 'utype', 'district', 'ttype'];
   begin(el, data, keys);
   var f = filterObj(data, range);
-  notes(el, data, Object.assign({}, f, { age: 0 }), ['ประชากรเป้าหมายอายุเกิน 120 ปี ไม่จัดเข้ากลุ่มอายุใด']);
+  notes(el, data, Object.assign({}, f, { age: 0 }), ['ประชากรอายุเกิน 120 ปี ไม่จัดเข้ากลุ่มอายุใด']);
   var names = districtNames();
   var rows = names.map(function (d) {
     var s = scope(data, d);
@@ -197,7 +201,7 @@ function compareAges(el, data, range) {
   var g = grid(el);
   HCCore.AGES.forEach(function (age, a) {
     var cov = rows.map(function (r) { return r[a].c; });
-    chart(card(g, { title: 'อายุ ' + age + ' ปี', sub: 'ความครอบคลุม (%) · แม่สะเรียงสีส้ม', col: 6, color: 'teal' }),
+    chart(card(g, { title: 'อายุ ' + age + ' ปี', sub: 'ร้อยละของ' + GOAL + ' · แม่สะเรียงสีส้ม', col: 6, color: 'teal' }),
       { type: 'bar', name: 'age-' + age, labels: names, sets: [{ label: 'ร้อยละ', data: cov, color: barColors(names) }] });
   });
   var head = ['อำเภอ'].concat(HCCore.AGES.map(function (a) { return a + ' ปี'; }));
@@ -212,34 +216,34 @@ function coverageUnits(el, data, range) {
   var keys = ['status', 'utype', 'unit', 'ttype', 'gender', 'age'];
   begin(el, data, keys);
   var f = filterObj(data, range);
-  notes(el, data, f, ['หน่วยบริการอาจลงทะเบียนคนนอกประชากรเป้าหมายของหน่วย ความครอบคลุมจึงเกินร้อยละ 100 ได้']);
+  notes(el, data, f, ['หน่วยบริการอาจลงทะเบียนคนนอกประชากรของหน่วย ความครอบคลุมจึงเกินร้อยละ 100 ได้']);
   summaryKpis(el, data, f);
   var units = msUnits(data), names = units.map(function (u) { return u.name; });
   var rows = units.map(function (u) {
     var v = valueOf(data, u, f), t = tgt(targetUnits(data, BASE, u.code));
-    return [u.name, t, v, pctOf(v, t), has(v) && has(t) ? Math.max(0, t - v) : null];
+    return [u.name, pop(targetUnits(data, BASE, u.code)), t, v, pctOf(v, t), has(v) && has(t) ? Math.max(0, t - v) : null];
   });
   var g = grid(el);
-  chart(card(g, { title: 'เป้าหมายเทียบผลงาน', sub: 'คน', col: 12, color: 'blue' }),
-    { type: 'bar', name: 'unit-target', labels: names, sets: [{ label: 'เป้าหมาย', data: rows.map(function (r) { return r[1]; }), color: '#CBD5E1' }, { label: statusLabel(), data: rows.map(function (r) { return r[2]; }), color: '#3B82F6' }] });
+  chart(card(g, { title: GOAL + ' เทียบผลงาน', sub: 'คน', col: 12, color: 'blue' }),
+    { type: 'bar', name: 'unit-target', labels: names, sets: [{ label: GOAL, data: rows.map(function (r) { return r[2]; }), color: '#CBD5E1' }, { label: statusLabel(), data: rows.map(function (r) { return r[3]; }), color: '#3B82F6' }] });
   table(card(g, { title: 'ความครอบคลุมรายหน่วยบริการ', col: 12, color: 'teal' }),
-    { name: 'unit-coverage', head: ['หน่วยบริการ', 'เป้าหมาย', statusLabel(), 'ความครอบคลุม (%)', 'ยังไม่ครบเป้าหมาย'], rows: rows });
+    { name: 'unit-coverage', head: ['หน่วยบริการ', 'ประชากรทั้งหมด', GOAL, statusLabel(), 'ความครอบคลุม (%)', 'ยังไม่ครบเป้าหมาย'], rows: rows });
 }
 function coverageAges(el, data, range) {
   var keys = ['status', 'utype', 'unit', 'ttype'];
   begin(el, data, keys);
   var f = filterObj(data, range);
-  notes(el, data, Object.assign({}, f, { age: 0 }), ['ประชากรเป้าหมายอายุเกิน 120 ปี ไม่จัดเข้ากลุ่มอายุใด']);
+  notes(el, data, Object.assign({}, f, { age: 0 }), ['ประชากรอายุเกิน 120 ปี ไม่จัดเข้ากลุ่มอายุใด']);
   var s = msScope(data), labels = HCCore.AGES.map(function (a) { return a + ' ปี'; });
   var rows = HCCore.AGES.map(function (_, a) {
     var v = valueOf(data, s.e, Object.assign({}, f, { age: a })), t = tgt(s.tg, { age: a });
-    return [labels[a], t, v, pctOf(v, t)];
+    return [labels[a], pop(s.tg, { age: a }), t, v, pctOf(v, t)];
   });
-  var g = grid(el), cov = rows.map(function (r) { return r[3]; });
-  chart(card(g, { title: 'ความครอบคลุมรายกลุ่มอายุ · ' + s.name, sub: 'ร้อยละ', col: 12, color: 'teal' }),
+  var g = grid(el), cov = rows.map(function (r) { return r[4]; });
+  chart(card(g, { title: 'ความครอบคลุมรายกลุ่มอายุ · ' + s.name, sub: 'ร้อยละของ' + GOAL, col: 12, color: 'teal' }),
     { type: 'bar', name: 'age-coverage', labels: labels, sets: [{ label: 'ร้อยละ', data: cov, color: '#14B8A6' }], analysis: extremes(labels, cov, '%') });
-  table(card(g, { title: 'เป้าหมายและผลงานรายกลุ่มอายุ', col: 12, color: 'blue' }), { name: 'age-target', head: ['กลุ่มอายุ', 'เป้าหมาย', statusLabel(), 'ความครอบคลุม (%)'], rows: rows });
-  table(card(g, { title: 'ความครอบคลุมรายหน่วยบริการ × กลุ่มอายุ', sub: 'ร้อยละ', col: 12, color: 'purple' }), { name: 'unit-age-coverage',
+  table(card(g, { title: 'ประชากร เป้าหมาย และผลงานรายกลุ่มอายุ', col: 12, color: 'blue' }), { name: 'age-target', head: ['กลุ่มอายุ', 'ประชากรทั้งหมด', GOAL, statusLabel(), 'ความครอบคลุม (%)'], rows: rows });
+  table(card(g, { title: 'ความครอบคลุมรายหน่วยบริการ × กลุ่มอายุ', sub: 'ร้อยละของ' + GOAL, col: 12, color: 'purple' }), { name: 'unit-age-coverage',
     head: ['หน่วยบริการ'].concat(labels), rows: msUnits(data).map(function (u) {
       return [u.name].concat(HCCore.AGES.map(function (_, a) {
         return pctOf(valueOf(data, u, Object.assign({}, f, { age: a })), tgt(targetUnits(data, BASE, u.code), { age: a }));
@@ -294,7 +298,7 @@ function periodPage(kind, cov, graph) {
     begin(el, data, keys);
     var f = filterObj(data, kind === 'range' ? range : null), name = (cov ? 'coverage-' : 'result-') + kind;
     var bar = el.querySelector('.filterbar'), list;
-    notes(el, data, f, [cov && 'ความครอบคลุมสะสมนับตั้งแต่ ' + HCCore.thaiDate(data.dates[0]) + ' ถึงวันสุดท้ายของแต่ละช่วง']);
+    notes(el, data, f, [cov && 'ความครอบคลุมสะสม (ร้อยละของ' + GOAL + ' ของประชากร) นับตั้งแต่ ' + HCCore.thaiDate(data.dates[0]) + ' ถึงวันสุดท้ายของแต่ละช่วง']);
     if (kind === 'range') {
       var auto = MSCalc.autoGrain(range.from, range.to), grain = SEL.grain || auto;
       select(bar, 'มุมมอง', SEL.grain, [['', 'อัตโนมัติ']].concat(MSCalc.GRAINS), function (v) { SEL.grain = v; });

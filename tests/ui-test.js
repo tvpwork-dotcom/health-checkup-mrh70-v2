@@ -43,6 +43,9 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   const active = ms.reduce((s, u) => s + u.total - u.cancelled, 0);
   const first = () => page.locator('.kpi-value').first().innerText();
   assert.equal(await first(), active.toLocaleString('th-TH'));
+  const kpi = await page.locator('.kpi-value').allInnerTexts();
+  assert.deepEqual(kpi.slice(1, 3), ['42,843', '12,853']);
+  assert.equal(kpi[3], (Math.round(active / 12853 * 10000) / 100).toLocaleString('th-TH'));
   await page.locator('.fx select').nth(2).selectOption('06863');
   assert.equal(await first(), 'N/A');
   console.log('ok ยอดแม่สะเรียงตรงกับ JSON และหน่วยไม่มีข้อมูลเป็น N/A', active);
