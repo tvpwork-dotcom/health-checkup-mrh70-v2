@@ -41,8 +41,8 @@ var MSAuth = (function () {
     '#au .au-links button,#au .au-links a{background:none;border:0;padding:4px;cursor:pointer;font:600 .86rem "Noto Sans Thai",sans-serif;color:#2563EB;text-decoration:underline}' +
     '#au .au-foot{margin:0;padding:11px 18px;border-top:1px solid #EEF2F7;background:#F8FAFC;text-align:center;font-size:.76rem;color:#64748B}';
 
-  var RULE = 'ยาว 8 ตัวขึ้นไป ใช้ตัวอักษรอังกฤษตัวใหญ่ ตัวเล็ก และตัวเลข อย่างน้อยอย่างละ 1 ตัว';
-  var PASS = 'type="password" minlength="8" maxlength="64" required pattern="(?=.*[A-Z])(?=.*[a-z])(?=.*[0-9])[A-Za-z0-9]{8,64}"';
+  var RULE = 'ยาว 8 ตัวขึ้นไป มีตัวอักษรอังกฤษตัวใหญ่อย่างน้อย 1 ตัว ตัวเล็กอย่างน้อย 1 ตัว และตัวเลขอย่างน้อย 6 ตัว';
+  var PASS = 'type="password" minlength="8" maxlength="64" required pattern="(?=.*[A-Z])(?=.*[a-z])(?=(?:[^0-9]*[0-9]){6})[A-Za-z0-9]{8,64}"';
   function input(name, label, attrs) { return '<label>' + label + '<input name="' + name + '" ' + attrs + '></label>'; }
   var newPass = function (label) { return input('password', label, PASS + ' autocomplete="new-password"') + '<div class="au-hint">' + RULE + '</div>' + input('again', 'ยืนยันรหัสผ่าน', PASS + ' autocomplete="new-password"'); };
   var email = input('email', 'อีเมล', 'type="email" maxlength="254" required autocomplete="username"');

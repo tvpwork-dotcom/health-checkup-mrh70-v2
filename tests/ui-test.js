@@ -136,8 +136,8 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   await shot(m.page, 'login');
   await m.page.click('#au [data-go=register]');
   await shot(m.page, 'register');
-  const who = { first: 'ทดสอบ', last: 'ระบบ', position: 'พยาบาล', org: 'รพ.สต.ทดสอบ', email: 'u@test.local', password: 'Abcdef12' };
-  await fill(m.page, { ...who, again: 'Abcdef13' });
+  const who = { first: 'ทดสอบ', last: 'ระบบ', position: 'พยาบาล', org: 'รพ.สต.ทดสอบ', email: 'u@test.local', password: 'Ab123456' };
+  await fill(m.page, { ...who, again: 'Ab123457' });
   await said(m.page, 'ไม่ตรงกัน');
   await fill(m.page, { ...who, again: who.password });
   await said(m.page, 'อนุมัติ');
@@ -150,7 +150,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.equal(await m.page.locator('table.heat tfoot td.sumcol').innerText(), active.toLocaleString('th-TH'));
   console.log('ok ลงทะเบียน รออนุมัติ แล้วเข้าได้ ยอดตรง');
   await m.page.click('#au-change');
-  await fill(m.page, { oldPassword: who.password, password: 'Newpass12', again: 'Newpass12' });
+  await fill(m.page, { oldPassword: who.password, password: 'Np123456', again: 'Np123456' });
   await said(m.page, 'เปลี่ยนรหัสผ่านแล้ว');
   await m.page.click('#au [data-go=close]');
   await m.page.click('#au-out');
@@ -163,9 +163,9 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   await r.page.waitForSelector('#au input[name=again]');
   assert.ok(!r.page.url().includes('reset='));
   await shot(r.page, 'reset-mobile');
-  await fill(r.page, { password: 'Third1234', again: 'Third1234' });
+  await fill(r.page, { password: 'Th123456', again: 'Th123456' });
   await said(r.page, 'ตั้งรหัสผ่านใหม่แล้ว');
-  await fill(r.page, { email: who.email, password: 'Third1234' });
+  await fill(r.page, { email: who.email, password: 'Th123456' });
   await r.page.waitForSelector('table.heat');
   console.log('ok เปลี่ยนรหัส ออกจากระบบ และรีเซ็ตผ่านลิงก์อีเมล');
   const adm = await member(1440, base + '#admin=' + gas.ctx.apiEnter().split('#admin=')[1]);
