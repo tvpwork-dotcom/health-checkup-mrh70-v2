@@ -60,6 +60,17 @@ test('ผู้ดูแลเข้าด้วย Gmail: รหัสเข้
   e.state.user = 'x@test.local';
   assert.throws(() => e.ctx.apiEnter(), /ไม่มีสิทธิ์/);
 });
+test('ลิงก์ผู้ดูแลแยกตามเว็บ และ whoami ตรวจสิทธิ์ฝั่งเซิร์ฟเวอร์', () => {
+  const e = ready();
+  assert.match(e.ctx.apiEnter('v1'), /^https:\/\/health-checkup-mrh70\.datamindsets\.net\/#admin=/);
+  assert.match(e.ctx.apiEnter('province'), /^https:\/\/health-checkup-mhs70\./);
+  assert.throws(() => e.ctx.apiEnter('toString'));
+  const member = login(e).session;
+  assert.equal(e.call({ action: 'whoami', session: member }).admin, false);
+  const admin = e.call({ action: 'enter', code: e.ctx.apiEnter('v2').split('#admin=')[1] }).session;
+  assert.equal(e.call({ action: 'whoami', session: admin }).admin, true);
+  assert.equal(e.call({ action: 'whoami', session: 'x' }).ok, false);
+});
 test('ลองผิด 5 ครั้งถูกพัก', () => {
   const e = ready();
   for (let i = 0; i < 5; i++) login(e, 'Wr999999');

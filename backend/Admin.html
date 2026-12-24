@@ -7,7 +7,7 @@ section{background:#fff;border:1px solid #E2E8F0;border-top:4px solid #14B8A6;bo
 table{width:100%;border-collapse:collapse;font-size:.86rem}th,td{border-bottom:1px solid #EEF2F7;padding:6px 8px;text-align:left;white-space:nowrap}
 button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:5px 12px;margin-right:6px;color:#fff;background:#2563EB;cursor:pointer}button.off{background:#EA580C}button.del{background:#DC2626}
 </style></head><body><main>
-<header><h1>สมาชิก Dashboard แม่สะเรียง Version2</h1><div id="msg">กำลังโหลด…</div><div style="margin-top:8px"><button id="enter">เข้าดู Dashboard</button> <a id="go" target="_top" hidden>เปิด Dashboard ด้วยสิทธิ์ผู้ดูแล</a></div></header>
+<header><h1>สมาชิก Dashboard แม่สะเรียง Version2</h1><div id="msg">กำลังโหลด…</div><div style="margin-top:8px"><span>เข้าดูในฐานะผู้ดูแล (ดูได้แม้ปิดปรับปรุง):</span> <button data-site="v2">แม่สะเรียง Version2</button><button data-site="v1">แม่สะเรียง Version1</button><button data-site="province">จังหวัดแม่ฮ่องสอน</button> <a id="go" target="_top" hidden></a></div></header>
 <section id="list"></section>
 </main><script>
 var LABEL={PENDING:'รออนุมัติ',ACTIVE:'ใช้งานได้',DISABLED:'ปิดใช้งาน'};
@@ -26,8 +26,9 @@ function show(users){
       b.onclick=function(){if(!confirm(a[1]+' '+u.email+' ใช่ไหม'))return;b.disabled=true;google.script.run.withFailureHandler(fail).withSuccessHandler(load).apiUserAction(u.email,a[0])};c.appendChild(b)})});
   box.appendChild(users.length?t:el('p','ยังไม่มีผู้ลงทะเบียน'));
   say('รออนุมัติ '+users.filter(function(u){return u.status==='PENDING'}).length+' คน จากทั้งหมด '+users.length+' คน')}
-document.getElementById('enter').onclick=function(){
-  google.script.run.withFailureHandler(fail).withSuccessHandler(function(url){var a=document.getElementById('go');a.href=url;a.hidden=false;
-    a.onclick=function(){a.hidden=true};}).apiEnter()};
+[].forEach.call(document.querySelectorAll('button[data-site]'),function(btn){btn.onclick=function(){
+  var a=document.getElementById('go');a.hidden=true;
+  google.script.run.withFailureHandler(fail).withSuccessHandler(function(url){a.href=url;a.textContent='เปิด '+btn.textContent+' (กดภายใน 2 นาที)';a.hidden=false;
+    a.onclick=function(){a.hidden=true};}).apiEnter(btn.getAttribute('data-site'))}});
 load();
 </script></body></html>

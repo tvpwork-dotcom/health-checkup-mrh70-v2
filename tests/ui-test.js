@@ -126,7 +126,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     await page.route(/^https:|config\.js/, (route) => {
       const u = route.request().url();
       if (u.includes('config.js')) return route.fulfill({ body: fs.readFileSync(path.join(root, 'config.js'), 'utf8') + `\nDASHBOARD_CONFIG.authUrl='${AUTH}';`, contentType: 'text/javascript' });
-      if (u === AUTH) return route.fulfill({ json: gas.call(route.request().postDataJSON()) });
+      if (u === AUTH || u.includes('script.google.com/macros')) return route.fulfill({ json: gas.call(route.request().postDataJSON()) });
       const lib = Object.keys(LIBS).find((k) => u.includes(k));
       return lib ? route.fulfill({ path: path.join(nm, LIBS[lib]), contentType: 'text/javascript' }) : route.abort();
     });
@@ -179,6 +179,37 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.equal(await adm.page.locator('#au-change').count(), 0);
   assert.deepEqual(m.errors.concat(r.errors, adm.errors), []);
   console.log('ok ผู้ดูแลเข้าจากหน้าผู้ดูแลได้โดยไม่ใช้รหัสผ่าน');
+  // ปิดปรับปรุง: ผู้ดูแลเห็นเว็บ สมาชิกและคนทั่วไปไม่เห็น
+  const shut = async (hash, session) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+    if (session) await ctx.addInitScript((t) => localStorage.setItem('ms-v2-session', t), session);
+    const page = await ctx.newPage();
+    await page.route(/^https:/, (route) => {
+      const u = route.request().url();
+      if (u.includes('site-status-maesariang-v2.json')) return route.fulfill({ json: { open: false, message: '' } });
+      if (u.includes('script.google.com/macros')) return route.fulfill({ json: gas.call(route.request().postDataJSON()) });
+      if (u.endsWith('public-summary.json')) return route.fulfill({ body: fixture, contentType: 'application/json' });
+      const lib = Object.keys(LIBS).find((k) => u.includes(k));
+      return lib ? route.fulfill({ path: path.join(nm, LIBS[lib]), contentType: 'text/javascript' }) : route.abort();
+    });
+    await page.goto(base + hash);
+    await page.waitForSelector('#sg, #sg-badge');
+    return page;
+  };
+  const code = gas.ctx.apiEnter('v2').split('#admin=')[1];
+  const boss = await shut('#admin=' + code);
+  await boss.waitForSelector('.ig-cum');
+  assert.equal(await boss.locator('.app').isVisible(), true);
+  assert.ok(!boss.url().includes('admin='));
+  await shot(boss, 'closed-admin');
+  const staff = gas.call({ action: 'login', email: 'u@test.local', password: 'Th123456' }).session;
+  assert.ok(staff);
+  for (const s of [staff, null]) {
+    const p = await shut('', s);
+    assert.equal(await p.locator('#sg').count(), 1);
+    assert.equal(await p.locator('.app').isVisible(), false);
+  }
+  console.log('ok ปิดปรับปรุง: เฉพาะผู้ดูแลที่ล็อกอินเห็นเว็บ');
   const off = await open(true, 1440);
   assert.match(await off.page.locator('#content').innerText(), /N\/A/);
   console.log('ok แหล่งข้อมูลล่มขึ้น N/A');

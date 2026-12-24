@@ -11,6 +11,16 @@ var DEFAULTS = {
   SUMMARY_URL: 'https://raw.githubusercontent.com/tvpwork-dotcom/health-checkup-2570/main/docs/data/public-summary.json',
   TARGET_URL: 'https://raw.githubusercontent.com/tvpwork-dotcom/health-checkup-mrh70-v2/main/docs/data/target.json'
 };
+/* เว็บที่ใช้ระบบสมาชิกชุดนี้ (ลิงก์ผู้ดูแลและลิงก์ตั้งรหัสใหม่ชี้ได้เฉพาะรายการนี้) */
+var SITES = {
+  v2: { name: 'แม่สะเรียง Version2', url: '' },
+  v1: { name: 'แม่สะเรียง Version1', url: 'https://health-checkup-mrh70.datamindsets.net/' },
+  province: { name: 'จังหวัดแม่ฮ่องสอน', url: 'https://health-checkup-mhs70.datamindsets.net/' }
+};
+function siteUrl_(site) {
+  var s = Object.prototype.hasOwnProperty.call(SITES, site) ? SITES[site] : null;
+  return (s && s.url) || setting_('APP_URL');
+}
 var COLS = {
   USERS: ['email', 'first', 'last', 'position', 'org', 'status', 'salt', 'hash', 'created_at', 'approved_at', 'reset_hash', 'reset_expires'],
   SESSIONS: ['token_hash', 'email', 'expires']
@@ -60,10 +70,11 @@ function doGet() {
   return HtmlService.createHtmlOutputFromFile('Admin').setTitle('สมาชิก - ' + APP_NAME).addMetaTag('viewport', 'width=device-width, initial-scale=1');
 }
 /** ผู้ดูแลที่ล็อกอิน Gmail แล้วเข้า Dashboard ได้เลย: ออกรหัสใช้ครั้งเดียว อายุ 2 นาที */
-function apiEnter() {
+function apiEnter(site) {
   var email = requireAdmin_(), code = random_();
+  if (site && !Object.prototype.hasOwnProperty.call(SITES, site)) throw new Error('ไม่รู้จักเว็บไซต์');
   CacheService.getScriptCache().put('enter:' + sha_(code), email, 120);
-  return setting_('APP_URL') + '#admin=' + code;
+  return siteUrl_(site || 'v2') + '#admin=' + code;
 }
 function admins_() { return String(props_().getProperty('ADMIN_EMAILS') || '').toLowerCase().split(/[,;\s]+/).filter(Boolean); }
 function apiUsers() {
@@ -241,6 +252,11 @@ var ACTIONS = {
     if (!summary) return no_(MSG.error);
     return ok_({ summary: summary, target: get(setting_('TARGET_URL')), name: (u.first + ' ' + u.last).trim(), admin: !!u.admin });
   },
+  /** ให้หน้าเว็บถามว่าโทเคนนี้ยังใช้ได้และเป็นผู้ดูแลหรือไม่ (ตรวจฝั่งเซิร์ฟเวอร์) */
+  whoami: function (q) {
+    var u = sessionUser_(q.session);
+    return u ? ok_({ admin: !!u.admin }) : no_(MSG.session, { auth: false });
+  },
   forgot: function (q) {
     var email = emailOf_(q.email);
     if (!email) return no_('กรุณากรอกอีเมลให้ถูกต้อง');
@@ -252,7 +268,7 @@ var ACTIONS = {
         var token = random_();
         u.reset_hash = sha_(token); u.reset_expires = String(now_() + RESET_MS);
         write_('USERS', users);
-        mail_(email, 'ตั้งรหัสผ่านใหม่', 'เปิดลิงก์นี้ภายใน 30 นาทีเพื่อตั้งรหัสผ่านใหม่ (ใช้ได้ครั้งเดียว)\n' + setting_('APP_URL') + '#reset=' + token + '\n\nถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร');
+        mail_(email, 'ตั้งรหัสผ่านใหม่', 'เปิดลิงก์นี้ภายใน 30 นาทีเพื่อตั้งรหัสผ่านใหม่ (ใช้ได้ครั้งเดียว)\n' + siteUrl_(q.site) + '#reset=' + token + '\n\nถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร');
       }
       return ok_({ message: MSG.forgot });
     });

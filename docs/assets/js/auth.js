@@ -87,7 +87,7 @@ var MSAuth = (function () {
   function say(message, good) { var p = box.querySelector('.au-msg'); p.textContent = message || ''; p.className = 'au-msg' + (good ? ' good' : ''); }
 
   async function submit(name, form) {
-    var q = { action: name }, btn = form.querySelector('.au-go');
+    var q = { action: name, site: 'v2' }, btn = form.querySelector('.au-go');
     new FormData(form).forEach(function (v, k) { q[k] = v; });
     if ('again' in q) { if (q.again !== q.password) return say('รหัสผ่านทั้งสองช่องไม่ตรงกัน'); delete q.again; }
     if (name === 'reset') q.token = resetToken;
@@ -134,6 +134,7 @@ var MSAuth = (function () {
   }
   /** ข้อมูลของ Dashboard สำหรับผู้ที่ล็อกอินแล้ว (รอจนกว่าจะล็อกอินสำเร็จ) */
   async function data() {
+    await window.MSEntry;
     if (entry) { await entry; entry = null; }
     for (;;) {
       if (resetToken) await signIn('reset');
