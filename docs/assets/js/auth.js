@@ -1,9 +1,22 @@
-/* ล็อกอิน ลงทะเบียน ลืม/เปลี่ยนรหัสผ่าน ใช้เมื่อ config.js มี authUrl (หลังบ้านอยู่ใน backend/)
- * สิทธิ์ตรวจที่เซิร์ฟเวอร์ทั้งหมด หน้านี้เก็บเฉพาะโทเคนการเข้าใช้ */
+/* ล็อกอิน ลงทะเบียน ลืม/เปลี่ยนรหัสผ่าน: ไฟล์กลางใช้ร่วมกันทุกเว็บ (หลังบ้านอยู่ใน backend/ ของ Version2)
+ * แสดงเมื่อไฟล์สถานะมี "login": true (อ่านโดย site-gate.js) หรือเปิดด้วย ?login=test
+ * สิทธิ์ตรวจที่เซิร์ฟเวอร์ หน้านี้เก็บเฉพาะโทเคนการเข้าใช้ เป็นการกั้นหน้าจอ ไม่ได้ปกป้องไฟล์ข้อมูลสาธารณะ
+ *
+ * เว็บอื่นใส่หลัง site-gate.js:
+ *   <script src="assets/js/auth.js" data-auto data-site="v1|province"
+ *           data-auth="URL เว็บแอปชุด Anyone" data-members="URL หน้าสมาชิก"
+ *           data-title="ชื่อระบบ" data-credit="ข้อความผู้พัฒนา" data-toolbar=".toolbar"></script>
+ *   data-auto = กั้นหน้าเองโดยไม่ต้องแก้โค้ดเว็บ; ไม่ใส่ = เว็บเรียก MSAuth.required() / MSAuth.data() เอง
+ */
 var MSAuth = (function () {
   'use strict';
+  var me = document.currentScript;
+  var attr = function (n) { return (me && me.getAttribute('data-' + n)) || ''; };
   var cfg = window.DASHBOARD_CONFIG || {}, KEY = 'ms-v2-session', memory = '';
-  if (!cfg.authUrl) return null;
+  var API = attr('auth') || cfg.authUrl, SITE_ID = attr('site') || 'v2';
+  var TEST = /[?&]login=test\b/.test(location.search);
+  if (!API) return null;
+  function info(k) { return attr(k) || (window.SITE || {})[k] || ''; }
   if (location.protocol === 'http:' && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) location.replace('https:' + location.href.slice(5));
   function token(v) {
     try {
@@ -17,7 +30,7 @@ var MSAuth = (function () {
     var ctl = new AbortController(), timer = setTimeout(function () { ctl.abort(); }, 45000);
     try {
       // text/plain เพื่อไม่ให้เบราว์เซอร์ส่ง preflight ซึ่ง Apps Script ไม่รองรับ
-      var res = await fetch(cfg.authUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl.signal });
+      var res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: ctl.signal });
       if (!res.ok) throw new Error('auth ' + res.status);
       return await res.json();
     } finally { clearTimeout(timer); }
@@ -68,16 +81,17 @@ var MSAuth = (function () {
     if (name === 'change') box.className = 'over';
     box.innerHTML = '<div class="au-card"><div class="au-head"><i class="fa-solid fa-heart-pulse"></i><h2>' + v.title + '</h2><small class="au-sys"></small></div>' +
       '<form>' + v.fields + '<button class="au-go" type="submit">' + v.go + '</button></form><p class="au-msg" role="status"></p><div class="au-links"></div><p class="au-foot"></p></div>';
-    box.querySelector('.au-sys').textContent = SITE.title;
-    box.querySelector('.au-foot').textContent = SITE.credit;
+    box.querySelector('.au-sys').textContent = info('title');
+    box.querySelector('.au-foot').textContent = info('credit');
     var links = box.querySelector('.au-links');
     v.links.forEach(function (l) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = l[1]; b.dataset.go = l[0];
       b.onclick = function () { if (l[0] === 'close') close(); else show(l[0]); };
       links.appendChild(b);
     });
-    if (name === 'login' && /^https:\/\//.test(cfg.adminUrl || '')) {
-      var a = document.createElement('a'); a.href = cfg.adminUrl; a.textContent = 'ผู้ดูแลระบบเข้าด้วย Gmail'; a.rel = 'noopener'; links.appendChild(a);
+    var members = attr('members') || cfg.adminUrl || '';
+    if (name === 'login' && /^https:\/\//.test(members)) {
+      var a = document.createElement('a'); a.href = members; a.textContent = 'ผู้ดูแลระบบเข้าด้วย Gmail'; a.rel = 'noopener'; links.appendChild(a);
     }
     say(message, good);
     box.querySelector('form').onsubmit = function (e) { e.preventDefault(); submit(name, e.target); };
@@ -87,7 +101,7 @@ var MSAuth = (function () {
   function say(message, good) { var p = box.querySelector('.au-msg'); p.textContent = message || ''; p.className = 'au-msg' + (good ? ' good' : ''); }
 
   async function submit(name, form) {
-    var q = { action: name, site: 'v2' }, btn = form.querySelector('.au-go');
+    var q = { action: name, site: SITE_ID }, btn = form.querySelector('.au-go');
     new FormData(form).forEach(function (v, k) { q[k] = v; });
     if ('again' in q) { if (q.again !== q.password) return say('รหัสผ่านทั้งสองช่องไม่ตรงกัน'); delete q.again; }
     if (name === 'reset') q.token = resetToken;
@@ -117,7 +131,8 @@ var MSAuth = (function () {
 
   function buttons(admin) {
     if (document.getElementById('au-out')) return;
-    var bar = document.querySelector('.toolbar');
+    var bar = document.querySelector(attr('toolbar') || '.toolbar');
+    if (!bar) { bar = document.createElement('div'); bar.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:8000;display:flex;gap:8px'; document.body.appendChild(bar); }
     function add(id, icon, text, onClick) {
       var b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'btn btn-soft';
       b.innerHTML = '<i class="fa-solid ' + icon + '"></i> '; b.appendChild(document.createTextNode(text)); b.onclick = onClick; bar.appendChild(b);
@@ -145,5 +160,27 @@ var MSAuth = (function () {
       token('');
     }
   }
-  return { data: data };
+  /** ต้องล็อกอินไหม: โหมดทดลอง ลิงก์ตั้งรหัสใหม่ หรือหลังบ้านตั้งบังคับไว้ */
+  async function required() {
+    if (TEST || resetToken) return true;
+    var s = window.MSStatus ? await window.MSStatus : null;
+    return !!(s && s.login === true);
+  }
+  /** กั้นหน้าจนกว่าจะล็อกอิน (ไม่ดึงข้อมูล) สำหรับเว็บที่ดึงข้อมูลเอง */
+  async function ensure() {
+    await window.MSEntry;
+    for (;;) {
+      if (resetToken) await signIn('reset');
+      if (!token()) await signIn('login');
+      var r;
+      try { r = await post({ action: 'whoami', session: token() }); } catch (e) { await signIn('login', 'ติดต่อระบบสมาชิกไม่ได้ กรุณาลองใหม่'); continue; }
+      if (r.ok) { close(); buttons(r.admin); return; }
+      token('');
+    }
+  }
+  if (me && me.hasAttribute('data-auto')) {
+    var start = function () { required().then(function (yes) { if (yes) ensure(); }); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  }
+  return { data: data, required: required, ensure: ensure };
 })();

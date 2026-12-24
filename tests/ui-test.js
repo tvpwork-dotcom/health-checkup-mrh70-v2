@@ -119,7 +119,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   // ระบบสมาชิก: หน้าเว็บคุยกับ backend/Code.gs ตัวจริง (บริการ Google จำลอง)
   const gas = require('./gas-env.js')({ 'public-summary.json': String(fixture), 'target.json': fs.readFileSync(path.join(root, 'data/target.json'), 'utf8') });
   const AUTH = 'https://auth.test/exec';
-  const member = async (width, url = base) => {
+  const member = async (width, url = base + '?login=test') => {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
@@ -174,7 +174,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   await fill(r.page, { email: who.email, password: 'Th123456' });
   await r.page.waitForSelector('.ig-cum');
   console.log('ok เปลี่ยนรหัส ออกจากระบบ และรีเซ็ตผ่านลิงก์อีเมล');
-  const adm = await member(1440, base + '#admin=' + gas.ctx.apiEnter().split('#admin=')[1]);
+  const adm = await member(1440, base + '?login=test#admin=' + gas.ctx.apiEnter().split('#admin=')[1]);
   await adm.page.waitForSelector('.ig-cum');
   assert.equal(await adm.page.locator('#au-change').count(), 0);
   assert.deepEqual(m.errors.concat(r.errors, adm.errors), []);
@@ -225,6 +225,43 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.equal(await sp.locator('body').isVisible(), false);
   await sp.waitForSelector('#sg');
   console.log('ok ระหว่างรอตรวจผู้ดูแล ไม่เผยหน้าเว็บที่ปิดอยู่');
+  // หลังบ้านตั้งบังคับล็อกอิน: เห็นการ์ดล็อกอิน; ไม่ตั้ง: เข้าสาธารณะ
+  const byStatus = async (flag) => {
+    const ctx = await browser.newContext();
+    const page = await ctx.newPage();
+    await page.route(/^https:/, (route) => {
+      const u = route.request().url();
+      if (u.includes('site-status-maesariang-v2.json')) return route.fulfill({ json: flag === null ? { open: true } : { open: true, login: flag } });
+      if (u.includes('script.google.com/macros')) return route.fulfill({ json: gas.call(route.request().postDataJSON()) });
+      if (u.endsWith('public-summary.json')) return route.fulfill({ body: fixture, contentType: 'application/json' });
+      const lib = Object.keys(LIBS).find((k) => u.includes(k));
+      return lib ? route.fulfill({ path: path.join(nm, LIBS[lib]), contentType: 'text/javascript' }) : route.abort();
+    });
+    await page.goto(base);
+    await page.waitForSelector(flag ? '#au input[name=email]' : '.ig-cum');
+    assert.equal(await page.locator('#au').count(), flag ? 1 : 0);
+    return page;
+  };
+  await byStatus(false); await byStatus(null);
+  const forced = await byStatus(true);
+  assert.equal(await forced.locator('.ig-cum').count(), 0);
+  await fill(forced, { email: 'u@test.local', password: 'Th123456' });
+  await forced.waitForSelector('.ig-cum');
+  console.log('ok บังคับล็อกอินตามค่าจากหลังบ้าน');
+  // ไฟล์กลางแบบกั้นเอง (data-auto) สำหรับเว็บอื่น: ใช้หน้าทดสอบเปล่า
+  const auto = await (await browser.newContext()).newPage();
+  await auto.route(/^https:|other\.html/, (route) => {
+    const u = route.request().url();
+    if (u.includes('other.html')) return route.fulfill({ contentType: 'text/html', body: '<meta charset="utf-8"><body><div class="toolbar"></div><p>เนื้อหา</p><script>window.MSStatus=Promise.resolve({login:true})</script><script src="assets/js/auth.js" data-auto data-site="v1" data-auth="https://script.google.com/macros/x" data-title="ระบบทดสอบ"></script>' });
+    return route.fulfill({ json: gas.call(route.request().postDataJSON()) });
+  });
+  await auto.goto(base + 'other.html');
+  await auto.waitForSelector('#au input[name=email]');
+  assert.match(await auto.locator('#au').innerText(), /ระบบทดสอบ/);
+  await fill(auto, { email: 'u@test.local', password: 'Th123456' });
+  await auto.waitForSelector('#au', { state: 'detached' });
+  assert.equal(await auto.locator('.toolbar button').count(), 2);
+  console.log('ok ไฟล์กลางกั้นหน้าเว็บอื่นได้โดยไม่แก้โค้ดเว็บ');
   const off = await open(true, 1440);
   assert.match(await off.page.locator('#content').innerText(), /N\/A/);
   console.log('ok แหล่งข้อมูลล่มขึ้น N/A');

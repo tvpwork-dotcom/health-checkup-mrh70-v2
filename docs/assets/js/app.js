@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพและยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.10.1'
+  version: '1.11.0'
 };
 var DATE_FILTER = true;
 var BASE = 'แม่สะเรียง';
@@ -23,7 +23,7 @@ async function fetchJson(url) {
 }
 async function loadData() {
   var cfg = window.DASHBOARD_CONFIG, ds = null;
-  if (cfg.authUrl) {
+  if (window.MSAuth && await MSAuth.required()) {
     var r = await MSAuth.data();
     return { ds: r.summary, tg: r.target, dates: r.summary.dates, updatedAt: HCCore.thaiDateTime(r.summary.published_at || r.summary.fetched_at) };
   }
