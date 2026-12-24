@@ -106,6 +106,27 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     assert.deepEqual(await ex.locator('.tp-print div').allTextContents(), [want, ...src]);
     console.log('ok ทุกการส่งออกมีเวลาอัปเดตล่าสุด');
   }
+  {
+    const g = (await open(false, 390)).page;
+    const hashes = await g.evaluate(() => TABS.flatMap((t) => t.pages.map((p) => t.id + '/' + p.id)));
+    let total = 0;
+    for (const hash of hashes) {
+      await g.evaluate((h) => { location.hash = h; render(); }, hash);
+      const charts = await g.locator('#content canvas').count();
+      await g.waitForFunction((n) => document.querySelectorAll('#content .tp-chart-png').length === n, charts);
+      for (let i = 0; i < charts; i++) {
+        const [download] = await Promise.all([g.waitForEvent('download'), g.locator('#content .tp-chart-png').nth(i).click()]);
+        const png = fs.readFileSync(await download.path());
+        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [3840, 2160], hash);
+        if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, 'chart-' + hash.replace(/\W+/g, '-') + '-' + i + '.png'), png);
+        await g.waitForFunction(() => !document.querySelector('.tp-sheet') && !document.querySelector('.tp-chart-png:disabled'));
+        total++;
+      }
+      assert.equal(await g.locator('#content canvas').count(), charts, 'กราฟบนหน้าเว็บต้องไม่เปลี่ยน');
+    }
+    assert.ok(total > 0);
+    console.log('ok กราฟทุกตัวส่งออกเป็น PNG 16:9 ได้', total, 'กราฟ');
+  }
   console.log('ok ปุ่ม PNG ครบทุกตาราง ได้รูป 16:9 และตารางยาวแบ่งหลายรูป');
   await page.evaluate(() => { location.hash = 'perf/calendar'; render(); });
   assert.equal(await page.locator('table.heat tfoot td.sumcol').innerText(), active.toLocaleString('th-TH'));

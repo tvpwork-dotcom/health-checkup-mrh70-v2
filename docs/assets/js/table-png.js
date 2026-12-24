@@ -2,6 +2,7 @@
  *
  * ใส่ <script src="assets/js/table-png.js"></script> แล้วจบ ไม่ต้องแก้โค้ดเดิม
  *   เจอแถบปุ่มที่มี Excel/CSV/คัดลอก จะเพิ่มปุ่ม PNG ต่อท้าย (ยกเว้นแถบของอินโฟกราฟิก ซึ่งมีปุ่มบันทึกรูปอยู่แล้ว)
+ *   กราฟ Chart.js ทุกตัว (canvas ในการ์ด) มีปุ่ม PNG เหนือกราฟ วาดใหม่ให้คมตามขนาดรูป; เรียกเองได้: TablePNG.saveChart(canvas, ชื่อไฟล์)
  *   รูปได้ 3840x2160 มีครบทุกแถวทุกคอลัมน์ ตารางยาวแบ่งเป็นหลายคอลัมน์ ยาวกว่า 240 แถวแบ่งเป็นหลายรูป
  *   เรียกเองได้: TablePNG.save(tableElement, ชื่อไฟล์ไม่มีนามสกุล)
  *
@@ -39,6 +40,7 @@
     '.tp-sheet th,.tp-sheet td{white-space:nowrap}' +
     '.tp-sheet table:not(.heat){border:1px solid #E2E8F0}' +
     '.tp-sheet button{font:inherit;color:inherit;background:none;border:0;padding:0}' +
+    '.tp-chart{display:block;margin:0 auto}' +
     '.tp-foot{margin-top:12px;font-size:12px;line-height:1.7;color:#475569;text-align:center}';
 
   function text(el) { return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; }
@@ -139,6 +141,44 @@
     return chain;
   }
 
+  /** สร้างกราฟเดิมใหม่นอกจอในกรอบ 16:9 (ค่าและป้ายชุดเดียวกัน) แล้วคืนเป็นรูป */
+  function renderChart(chart, width, height, ratio) {
+    var cfg = chart.config, options = Object.assign({}, cfg.options, { responsive: false, animation: false, devicePixelRatio: ratio });
+    var labels = (cfg.data.labels || []).slice();
+    if (labels.length <= 62 && options.scales && options.scales.x) // ให้ป้ายแกนครบทุกค่า
+      options.scales = Object.assign({}, options.scales, { x: Object.assign({}, options.scales.x, { ticks: Object.assign({}, options.scales.x.ticks, { autoSkip: false }) }) });
+    var cv = document.createElement('canvas'); cv.width = width; cv.height = height;
+    var copy = new window.Chart(cv, { type: cfg.type, options: options,
+      data: { labels: labels, datasets: cfg.data.datasets.map(function (d) { return Object.assign({}, d, { data: d.data.slice() }); }) } });
+    var url = cv.toDataURL('image/png');
+    copy.destroy();
+    return url;
+  }
+
+  function saveChart(canvas, name) {
+    var chart = window.Chart && window.Chart.getChart(canvas);
+    if (!chart || !window.html2canvas) { alert('โหลดส่วนส่งออกภาพไม่ได้'); return Promise.resolve(); }
+    var info = context(canvas), count = (chart.config.data.labels || []).length;
+    var w = Math.max(1280, count * 22), h = Math.round(w * 9 / 16);
+    var el = make('div', 'tp-sheet'), head = make('div', 'tp-head'), body = make('div', 'tp-body'), foot = make('div', 'tp-foot');
+    head.appendChild(make('h2', '', info.title));
+    head.appendChild(make('p', '', info.site));
+    if (info.info) head.appendChild(make('p', '', info.info));
+    head.appendChild(make('p', 'tp-stamp', stamp()));
+    sources().concat(info.foot).forEach(function (f) { foot.appendChild(make('div', '', f)); });
+    el.appendChild(head); el.appendChild(body); el.appendChild(foot);
+    el.style.width = w + 'px';
+    document.body.appendChild(el);
+    var cw = w - 2 * PAD, ch = Math.max(240, h - el.offsetHeight);
+    var img = make('img', 'tp-chart');
+    var done = function () { el.remove(); };
+    img.style.width = cw + 'px'; img.style.height = ch + 'px';
+    img.src = renderChart(chart, cw, ch, OUT_W / w);
+    body.appendChild(img);
+    el.style.height = h + 'px';
+    return img.decode().then(function () { return draw(el, name + '.png'); }).then(done, function (e) { done(); throw e; });
+  }
+
   /** ตารางของแถบปุ่ม: พี่น้องถัดไปของแถบ ถ้าไม่มีใช้ตารางแรกในการ์ด */
   function tableOf(bar) {
     for (var s = bar.nextElementSibling; s; s = s.nextElementSibling) {
@@ -153,19 +193,34 @@
     var now = new Date(Date.now() + 7 * 3600000).toISOString();
     return page + '-' + now.slice(0, 10) + '-' + now.slice(11, 19).replace(/:/g, ''); // ชื่ออังกฤษ: บางเบราว์เซอร์ทิ้งชื่อไฟล์ภาษาไทย
   }
+  function button(run) {
+    var btn = make('button', 'btn btn-soft', 'PNG');
+    btn.type = 'button';
+    btn.onclick = function () {
+      btn.disabled = true; btn.textContent = 'กำลังสร้างรูป';
+      var reset = function () { btn.disabled = false; btn.textContent = 'PNG'; };
+      run().then(reset, function () { reset(); alert('สร้างรูปไม่สำเร็จ'); });
+    };
+    return btn;
+  }
   function attach() {
+    all(document, 'canvas').forEach(function (cv) {
+      var box = cv.parentNode;
+      if (box.getAttribute('data-tp') || !cv.closest('.card') || !window.Chart || !window.Chart.getChart(cv)) return;
+      box.setAttribute('data-tp', '1');
+      var bar = make('div', 'tools');
+      var btn = button(function () { return saveChart(cv, 'chart-' + fileName()); });
+      btn.className += ' tp-chart-png'; btn.title = 'บันทึกกราฟเป็นรูป 16:9';
+      bar.appendChild(btn);
+      box.parentNode.insertBefore(bar, box);
+    });
     all(document, 'button').forEach(function (b) {
       var bar = b.parentNode;
       if (bar.getAttribute('data-tp') || !/Excel|CSV|คัดลอก/.test(b.textContent) || bar.closest('.ig-grid') || !tableOf(bar)) return;
       bar.setAttribute('data-tp', '1');
-      var btn = make('button', 'btn btn-soft tp-png', 'PNG');
-      btn.type = 'button'; btn.title = 'บันทึกตารางเป็นรูป 16:9';
+      var btn = button(function () { return save(tableOf(bar), fileName()); });
+      btn.className += ' tp-png'; btn.title = 'บันทึกตารางเป็นรูป 16:9';
       btn.style.marginLeft = getComputedStyle(bar).columnGap === 'normal' ? '8px' : '0';
-      btn.onclick = function () {
-        btn.disabled = true; btn.textContent = 'กำลังสร้างรูป';
-        var reset = function () { btn.disabled = false; btn.textContent = 'PNG'; };
-        save(tableOf(bar), fileName()).then(reset, function () { reset(); alert('สร้างรูปไม่สำเร็จ'); });
-      };
       bar.appendChild(btn);
     });
   }
@@ -183,7 +238,7 @@
     attach();
     new MutationObserver(attach).observe(document.body, { childList: true, subtree: true });
   }
-  window.TablePNG = { save: save, stamp: stamp, withStamp: withStamp };
+  window.TablePNG = { save: save, saveChart: saveChart, stamp: stamp, withStamp: withStamp };
   window.exportStamp = stamp;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
