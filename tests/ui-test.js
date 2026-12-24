@@ -95,14 +95,15 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     assert.match(want, /^อัปเดตล่าสุด \d{1,2} (ธันวาคม|มกราคม) 25\d\d \d\d:\d\d น\.$/);
     const sheets = await ex.evaluate(() => { const got = []; const real = XLSX.writeFile; XLSX.writeFile = (wb) => got.push(XLSX.utils.sheet_to_csv(wb.Sheets.data)); document.querySelectorAll('#content button').forEach((b) => { if (/Excel/.test(b.textContent)) b.click(); }); XLSX.writeFile = real; return got; });
     assert.ok(sheets.length > 1);
-    sheets.forEach((csv) => assert.equal(csv.split(want).length, 2, 'Excel ต้องมีเวลาอัปเดตหนึ่งครั้ง'));
+    const src = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. พ.ย.2569'];
+    sheets.forEach((csv) => [want, ...src].forEach((s) => assert.equal(csv.split(s).length, 2, 'Excel ต้องมีเวลาอัปเดตและแหล่งข้อมูลอย่างละครั้ง')));
     await ex.evaluate(() => { location.hash = 'monitor/month'; render(); });
     const [file] = await Promise.all([ex.waitForEvent('download'), ex.locator('.heat-tools button', { hasText: 'CSV' }).click()]);
     assert.ok(fs.readFileSync(await file.path(), 'utf8').includes(want), 'CSV');
     const copied = await ex.evaluate(async () => { let t = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: (v) => { t = v; return Promise.resolve(); } }, configurable: true }); [...document.querySelectorAll('.heat-tools button')].find((b) => b.textContent === 'คัดลอก').click(); return t; });
-    assert.ok(copied.includes(want), 'คัดลอก');
+    assert.ok([want, ...src].every((s) => copied.includes(s)), 'คัดลอก');
     await ex.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
-    assert.equal(await ex.locator('.tp-print').textContent(), want);
+    assert.deepEqual(await ex.locator('.tp-print div').allTextContents(), [want, ...src]);
     console.log('ok ทุกการส่งออกมีเวลาอัปเดตล่าสุด');
   }
   console.log('ok ปุ่ม PNG ครบทุกตาราง ได้รูป 16:9 และตารางยาวแบ่งหลายรูป');
@@ -122,7 +123,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.deepEqual(await page.locator('.ig-age p b').allInnerTexts(), [0, 1, 2, 3, 4, 5, 6].map((i) => sumOf((u) => u.age[i] - u.age_c[i])));
   assert.equal(await page.locator('.ig-table tbody tr').count(), msAll.length);
   assert.deepEqual((await page.locator('.ig-table tfoot td').allInnerTexts()).slice(-2), ['12,853', (Math.round(active / 12853 * 10000) / 100).toLocaleString('th-TH') + '%']);
-  assert.match(await page.locator('#igShot .ig-refs').innerText(), /อ้างอิง[\s\S]*HDC สสจ\.มส\. พ\.ย\.2569[\s\S]*Doctor Assist/);
+  assert.match(await page.locator('#igShot .ig-refs').innerText(), /อ้างอิง[\s\S]*Doctor Assist[\s\S]*Person HDC\. สสจ\.มส\. พ\.ย\.2569/);
   for (const [sel, ext] of [['.ig-png', '.png'], ['.ig-xlsx', '.xlsx']]) {
     const [file] = await Promise.all([page.waitForEvent('download'), page.click(sel)]);
     assert.ok(file.suggestedFilename().endsWith(ext), file.suggestedFilename());

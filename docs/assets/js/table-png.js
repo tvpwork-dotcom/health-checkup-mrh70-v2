@@ -6,6 +6,7 @@
  *   เรียกเองได้: TablePNG.save(tableElement, ชื่อไฟล์ไม่มีนามสกุล)
  *
  * ทุกการส่งออกมีข้อความ "อัปเดตล่าสุด 24 ธันวาคม 2569 20:57 น." (เวลาของข้อมูลชุดล่าสุดจาก DATA.updatedAt ไม่ใช่เวลาที่กด)
+ * พร้อมแหล่งข้อมูลสองบรรทัด (SOURCES; เว็บอื่นเปลี่ยนได้ด้วย window.EXPORT_SOURCES)
  *   PNG ตาราง: หัวรูป · Excel ที่เรียก xlsx(aoa,name): แถวท้าย · พิมพ์/PDF: บนสุดของเนื้อหา  (สามอย่างนี้อัตโนมัติ)
  *   PNG อินโฟกราฟิก: infographic.js เรียก exportStamp() ให้ · CSV และคัดลอก: ครอบข้อมูลด้วย TablePNG.withStamp(aoa) เอง
  */
@@ -20,7 +21,9 @@
     SHORT.forEach(function (m, i) { at = String(at).replace(' ' + m + ' ', ' ' + FULL[i] + ' '); });
     return 'อัปเดตล่าสุด ' + at;
   }
-  function withStamp(aoa) { return aoa.concat([[], [stamp()]]); }
+  var SOURCES = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. พ.ย.2569'];
+  function sources() { return window.EXPORT_SOURCES || SOURCES; }
+  function withStamp(aoa) { return aoa.concat([[], [stamp()]], sources().map(function (s) { return [s]; })); }
 
   var CSS = '.tp-print{display:none}@media print{.tp-print{display:block;text-align:right;font-weight:700;margin:0 0 8px}}' +
     '.tp-sheet table th,.tp-sheet table td{position:static!important}' +
@@ -82,7 +85,7 @@
     }
     body.appendChild(cols); el.appendChild(body);
     var foot = make('div', 'tp-foot');
-    info.foot.forEach(function (f) { foot.appendChild(make('div', '', f)); });
+    sources().concat(info.foot).forEach(function (f) { foot.appendChild(make('div', '', f)); });
     el.appendChild(foot);
     return el;
   }
@@ -173,7 +176,8 @@
       var content = document.getElementById('content');
       if (!content) return;
       var line = content.querySelector(':scope > .tp-print') || content.insertBefore(make('div', 'tp-print'), content.firstChild);
-      line.textContent = stamp();
+      line.textContent = '';
+      [stamp()].concat(sources()).forEach(function (s) { line.appendChild(make('div', '', s)); });
     });
     var style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
     attach();
