@@ -3,10 +3,10 @@ var SITE = {
   title:   'Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง Version2',
   kicker:  'MAE SARIANG | Health Checkup Monitor',
   icon:    'fa-heart-pulse',
-  credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพและยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
+  credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.15.0'
+  version: '1.15.1'
 };
 var DATE_FILTER = true;
 var BASE = 'แม่สะเรียง';
