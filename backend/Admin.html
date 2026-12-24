@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="th"><head><base target="_top"><meta charset="utf-8">
+<style>
+body{margin:0;background:#F0F4F8;color:#1E293B;font:15px/1.5 "Noto Sans Thai",sans-serif}main{max-width:1100px;margin:auto;padding:14px}
+header{background:linear-gradient(135deg,#fff,#EFF6FF);border:1px solid #DBEAFE;border-left:5px solid #3B82F6;border-radius:12px;padding:14px 18px}h1{margin:0;color:#3B82F6;font-size:1.2rem}
+section{background:#fff;border:1px solid #E2E8F0;border-top:4px solid #14B8A6;border-radius:12px;padding:14px;margin-top:12px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:.86rem}th,td{border-bottom:1px solid #EEF2F7;padding:6px 8px;text-align:left;white-space:nowrap}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:5px 12px;margin-right:6px;color:#fff;background:#2563EB;cursor:pointer}button.off{background:#EA580C}button.del{background:#DC2626}
+</style></head><body><main>
+<header><h1>สมาชิก Dashboard แม่สะเรียง Version2</h1><div id="msg">กำลังโหลด…</div><div style="margin-top:8px"><button id="enter">เข้าดู Dashboard</button> <a id="go" target="_top" hidden>เปิด Dashboard ด้วยสิทธิ์ผู้ดูแล</a></div></header>
+<section id="list"></section>
+</main><script>
+var LABEL={PENDING:'รออนุมัติ',ACTIVE:'ใช้งานได้',DISABLED:'ปิดใช้งาน'};
+function el(t,x){var e=document.createElement(t);if(x!==undefined)e.textContent=x;return e}
+function say(t){document.getElementById('msg').textContent=t}
+function fail(e){say('ไม่สำเร็จ: '+e.message)}
+function load(){google.script.run.withFailureHandler(fail).withSuccessHandler(show).apiUsers()}
+function show(users){
+  var box=document.getElementById('list'),t=el('table'),h=t.insertRow();box.textContent='';
+  ['ชื่อ สกุล','ตำแหน่ง','หน่วยงาน','อีเมล','สถานะ','ลงทะเบียนเมื่อ',''].forEach(function(x){h.appendChild(el('th',x))});
+  users.sort(function(a,b){return (a.status!=='PENDING')-(b.status!=='PENDING')}).forEach(function(u){
+    var r=t.insertRow();[u.first+' '+u.last,u.position,u.org,u.email,LABEL[u.status]||u.status,u.created_at].forEach(function(x){r.insertCell().textContent=x});
+    var c=r.insertCell();
+    [['approve','อนุมัติ','',u.status!=='ACTIVE'],['disable','ปิดใช้งาน','off',u.status==='ACTIVE'],['delete','ลบ','del',true]].forEach(function(a){
+      if(!a[3])return;var b=el('button',a[1]);b.className=a[2];
+      b.onclick=function(){if(!confirm(a[1]+' '+u.email+' ใช่ไหม'))return;b.disabled=true;google.script.run.withFailureHandler(fail).withSuccessHandler(load).apiUserAction(u.email,a[0])};c.appendChild(b)})});
+  box.appendChild(users.length?t:el('p','ยังไม่มีผู้ลงทะเบียน'));
+  say('รออนุมัติ '+users.filter(function(u){return u.status==='PENDING'}).length+' คน จากทั้งหมด '+users.length+' คน')}
+document.getElementById('enter').onclick=function(){
+  google.script.run.withFailureHandler(fail).withSuccessHandler(function(url){var a=document.getElementById('go');a.href=url;a.hidden=false;
+    a.onclick=function(){a.hidden=true};}).apiEnter()};
+load();
+</script></body></html>

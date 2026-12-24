@@ -1,11 +1,11 @@
 {
   "name": "health-checkup-mrh70-v2",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "private": true,
   "description": "Dashboard กำกับติดตาม HEALTH CHECKUP 2570 อำเภอแม่สะเรียง Version2",
   "scripts": {
     "sync": "node tools/sync-core.js",
-    "test": "node tools/sync-core.js && node --test tests/calc.test.js",
+    "test": "node tools/sync-core.js && node --test tests/calc.test.js tests/backend.test.js",
     "test:ui": "node tests/ui-test.js"
   },
   "devDependencies": {

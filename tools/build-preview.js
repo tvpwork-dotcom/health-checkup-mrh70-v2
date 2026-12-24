@@ -5,9 +5,10 @@ const read = (f) => fs.readFileSync(path.join(docs, f), 'utf8');
 const target = 'data:application/json;base64,' + Buffer.from(read('data/target.json')).toString('base64');
 // ไฟล์ตัวอย่างไม่ใส่ประตูปิดปรับปรุง
 let html = read('index.html').replace(/<script src="assets\/js\/site-gate\.js[\s\S]*?<\/script>\n/, '');
-for (const f of ['config.js', 'assets/js/core.js', 'assets/js/calc.js', 'assets/js/app.js']) {
+for (const f of ['config.js', 'assets/js/core.js', 'assets/js/calc.js', 'assets/js/auth.js', 'assets/js/app.js']) {
   let js = read(f);
   if (f === 'config.js') js = js.replace("'data/target.json'", () => `'${target}'`);
+  if (f === 'config.js') js = js.replace(/authUrl: '[^']*'/, "authUrl: ''");
   html = html.replace(new RegExp(`<script src="${f.replace(/\./g, "\\.")}(\\?v=[0-9.]+)?"></script>`), () => `<script>\n${js}</script>`);
 }
 fs.mkdirSync(path.join(root, 'preview'), { recursive: true });

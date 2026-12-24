@@ -1,0 +1,307 @@
+/**
+ * ระบบสมาชิกของ Dashboard แม่สะเรียง Version2 (โปรเจกต์ Apps Script แยกจากหลังบ้านข้อมูล ไม่ถือ GITHUB_TOKEN)
+ * ติดตั้ง: รัน setup() หนึ่งครั้งจากตัวแก้ไข แล้ว Deploy เว็บแอป 2 ชุด (Execute as Me ทั้งคู่)
+ *   1) สำหรับหน้าเว็บ: Who has access = Anyone
+ *   2) สำหรับผู้ดูแล: Who has access = Only myself (ล็อกอินด้วย Gmail)
+ * ข้อมูลผู้ใช้อยู่ในชีตส่วนตัวของเจ้าของสคริปต์ ค่าลับอยู่ใน Script Properties ห้ามนำขึ้น repo
+ */
+var APP_NAME = 'Dashboard HEALTH CHECKUP 2570 อำเภอแม่สะเรียง';
+var DEFAULTS = {
+  APP_URL: 'https://health-checkup-mrh70-v2.datamindsets.net/',
+  SUMMARY_URL: 'https://raw.githubusercontent.com/tvpwork-dotcom/health-checkup-2570/main/docs/data/public-summary.json',
+  TARGET_URL: 'https://raw.githubusercontent.com/tvpwork-dotcom/health-checkup-mrh70-v2/main/docs/data/target.json'
+};
+var COLS = {
+  USERS: ['email', 'first', 'last', 'position', 'org', 'status', 'salt', 'hash', 'created_at', 'approved_at', 'reset_hash', 'reset_expires'],
+  SESSIONS: ['token_hash', 'email', 'expires']
+};
+var SESSION_MS = 12 * 3600000, RESET_MS = 30 * 60000, ROUNDS = 1000;
+var MAX_FAILS = 5, FAIL_SECONDS = 900, MAX_PENDING = 200, REGISTER_PER_HOUR = 30, RESET_PER_HOUR = 3, MAIL_PER_DAY = 60;
+var MSG = {
+  login: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง หรือบัญชียังไม่ได้รับอนุมัติ',
+  locked: 'ลองผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่',
+  registered: 'รับคำขอแล้ว เมื่อผู้ดูแลอนุมัติ ระบบจะแจ้งทางอีเมล',
+  forgot: 'ถ้าอีเมลนี้มีบัญชีที่ใช้งานได้ ระบบส่งลิงก์ตั้งรหัสผ่านใหม่ให้แล้ว ลิงก์ใช้ได้ 30 นาที',
+  badReset: 'ลิงก์ตั้งรหัสผ่านใช้ไม่ได้หรือหมดอายุ กรุณาขอลิงก์ใหม่',
+  policy: 'รหัสผ่านต้องยาว 8-64 ตัว ใช้ตัวอักษรอังกฤษและตัวเลขเท่านั้น มีตัวใหญ่ ตัวเล็ก และตัวเลขอย่างน้อยอย่างละ 1 ตัว',
+  session: 'กรุณาเข้าสู่ระบบใหม่',
+  error: 'ระบบขัดข้อง กรุณาลองใหม่'
+};
+
+function props_() { return PropertiesService.getScriptProperties(); }
+function setting_(k) { return props_().getProperty(k) || DEFAULTS[k] || ''; }
+function now_() { return Date.now(); }
+function stamp_() { return Utilities.formatDate(new Date(), 'Asia/Bangkok', "yyyy-MM-dd HH:mm:ss"); }
+
+/* ---------- ผู้ดูแล ---------- */
+function currentEmail_() {
+  try { return String(Session.getActiveUser().getEmail() || '').trim().toLowerCase(); } catch (e) { return ''; }
+}
+function requireAdmin_() {
+  var email = currentEmail_();
+  if (!email || admins_().indexOf(email) < 0) throw new Error('ไม่มีสิทธิ์ผู้ดูแลระบบ');
+  return email;
+}
+/** รันจากตัวแก้ไขสคริปต์เท่านั้น (รันซ้ำได้ ไม่ลบข้อมูลเดิม) */
+function setup() {
+  var me = currentEmail_();
+  if (!me || me !== String(Session.getEffectiveUser().getEmail()).toLowerCase()) throw new Error('รันได้เฉพาะเจ้าของสคริปต์');
+  var p = props_();
+  if (!p.getProperty('PEPPER')) p.setProperty('PEPPER', random_());
+  if (!p.getProperty('ADMIN_EMAILS')) p.setProperty('ADMIN_EMAILS', me);
+  if (!p.getProperty('SPREADSHEET_ID')) p.setProperty('SPREADSHEET_ID', SpreadsheetApp.create(APP_NAME + ' - สมาชิก (ห้ามแชร์)').getId());
+  Object.keys(COLS).forEach(sheet_);
+  Logger.log('พร้อมใช้งาน');
+}
+function doGet() {
+  try { requireAdmin_(); } catch (e) {
+    return HtmlService.createHtmlOutput('<meta charset="utf-8"><p>หน้านี้สำหรับผู้ดูแลระบบ</p>').setTitle(APP_NAME);
+  }
+  return HtmlService.createHtmlOutputFromFile('Admin').setTitle('สมาชิก - ' + APP_NAME).addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+/** ผู้ดูแลที่ล็อกอิน Gmail แล้วเข้า Dashboard ได้เลย: ออกรหัสใช้ครั้งเดียว อายุ 2 นาที */
+function apiEnter() {
+  var email = requireAdmin_(), code = random_();
+  CacheService.getScriptCache().put('enter:' + sha_(code), email, 120);
+  return setting_('APP_URL') + '#admin=' + code;
+}
+function admins_() { return String(props_().getProperty('ADMIN_EMAILS') || '').toLowerCase().split(/[,;\s]+/).filter(Boolean); }
+function apiUsers() {
+  requireAdmin_();
+  return rows_('USERS').map(function (u) {
+    return { email: u.email, first: u.first, last: u.last, position: u.position, org: u.org, status: u.status, created_at: u.created_at };
+  });
+}
+function apiUserAction(email, action) {
+  requireAdmin_();
+  if (['approve', 'disable', 'delete'].indexOf(action) < 0) throw new Error('คำสั่งไม่ถูกต้อง');
+  return locked_(function () {
+    var users = rows_('USERS');
+    var u = users.filter(function (x) { return x.email === email; })[0];
+    if (!u) throw new Error('ไม่พบผู้ใช้');
+    var approving = action === 'approve' && u.status !== 'ACTIVE';
+    if (action === 'delete') users = users.filter(function (x) { return x !== u; });
+    else { u.status = action === 'approve' ? 'ACTIVE' : 'DISABLED'; if (approving) u.approved_at = stamp_(); u.reset_hash = ''; u.reset_expires = ''; }
+    write_('USERS', users);
+    if (action !== 'approve') dropSessions_(email);
+    if (approving) mail_(email, 'บัญชีของคุณได้รับอนุมัติแล้ว', 'เข้าสู่ระบบได้ที่ ' + setting_('APP_URL'));
+    return true;
+  });
+}
+
+/* ---------- ชีต ---------- */
+function sheet_(name) {
+  var ss = SpreadsheetApp.openById(props_().getProperty('SPREADSHEET_ID'));
+  var sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.getRange('A:L').setNumberFormat('@');
+    sh.getRange(1, 1, 1, COLS[name].length).setValues([COLS[name]]);
+    sh.setFrozenRows(1);
+  }
+  return sh;
+}
+function rows_(name) {
+  return sheet_(name).getDataRange().getValues().slice(1).filter(function (r) { return r[0] !== ''; }).map(function (r) {
+    var o = {};
+    COLS[name].forEach(function (k, i) { o[k] = String(r[i] === undefined ? '' : r[i]); });
+    return o;
+  });
+}
+function safe_(v) { v = String(v === undefined || v === null ? '' : v); return /^[=+\-@]/.test(v) ? "'" + v : v; }
+function write_(name, list) {
+  var sh = sheet_(name), h = COLS[name];
+  sh.clearContents();
+  sh.getRange(1, 1, 1, h.length).setValues([h]);
+  if (list.length) sh.getRange(2, 1, list.length, h.length).setValues(list.map(function (o) { return h.map(function (k) { return safe_(o[k]); }); }));
+}
+function locked_(fn) {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(20000)) throw new Error('busy');
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+
+/* ---------- รหัสผ่านและโทเคน ---------- */
+function hex_(bytes) { return bytes.map(function (b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join(''); }
+function random_() { return (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); }
+function sha_(text) { return hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8)); }
+function hash_(password, salt) {
+  var pepper = props_().getProperty('PEPPER');
+  if (!pepper) throw new Error('ยังไม่ได้รัน setup()');
+  var h = salt;
+  for (var i = 0; i < ROUNDS; i++) h = hex_(Utilities.computeHmacSha256Signature(h + '|' + password, pepper, Utilities.Charset.UTF_8));
+  return h;
+}
+function same_(a, b) {
+  var d = a.length ^ b.length;
+  for (var i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1));
+  return d === 0;
+}
+function goodPassword_(p) {
+  return typeof p === 'string' && /^[A-Za-z0-9]{8,64}$/.test(p) && /[A-Z]/.test(p) && /[a-z]/.test(p) && /[0-9]/.test(p);
+}
+function setPassword_(u, password) { u.salt = random_(); u.hash = hash_(password, u.salt); }
+
+/* ---------- จำกัดจำนวนครั้ง ---------- */
+function count_(key) { return Number(CacheService.getScriptCache().get(key) || 0); }
+function bump_(key, seconds) { var n = count_(key) + 1; CacheService.getScriptCache().put(key, String(n), seconds); return n; }
+function clear_(key) { CacheService.getScriptCache().remove(key); }
+
+/* ---------- อีเมล ---------- */
+function mail_(to, subject, body) {
+  var day = 'MAIL_' + stamp_().slice(0, 10), sent = Number(props_().getProperty(day) || 0);
+  if (sent >= MAIL_PER_DAY) return false;
+  try { MailApp.sendEmail(to, '[' + APP_NAME + '] ' + subject, body); } catch (e) { return false; }
+  props_().setProperty(day, String(sent + 1));
+  return true;
+}
+
+/* ---------- ช่วงเข้าใช้ ---------- */
+function newSession_(email) {
+  var token = random_();
+  var list = rows_('SESSIONS').filter(function (s) { return Number(s.expires) > now_(); });
+  list.push({ token_hash: sha_(token), email: email, expires: String(now_() + SESSION_MS) });
+  write_('SESSIONS', list);
+  return token;
+}
+function dropSessions_(email, keepHash) {
+  write_('SESSIONS', rows_('SESSIONS').filter(function (s) { return s.email !== email || s.token_hash === keepHash; }));
+}
+/** คืนผู้ใช้ของโทเคน หรือ null */
+function sessionUser_(token) {
+  if (typeof token !== 'string' || !token) return null;
+  var h = sha_(token);
+  var s = rows_('SESSIONS').filter(function (x) { return x.token_hash === h && Number(x.expires) > now_(); })[0];
+  if (!s) return null;
+  if (s.email.indexOf('admin:') === 0) return admins_().indexOf(s.email.slice(6)) < 0 ? null : { email: s.email, first: 'ผู้ดูแลระบบ', last: '', admin: true };
+  return rows_('USERS').filter(function (u) { return u.email === s.email && u.status === 'ACTIVE'; })[0] || null;
+}
+
+/* ---------- คำสั่งจากหน้าเว็บ ---------- */
+function text_(v) { return String(v === undefined || v === null ? '' : v).replace(/[\u0000-\u001f]/g, ' ').trim(); }
+function emailOf_(v) {
+  var e = text_(v).toLowerCase();
+  return e.length <= 254 && /^[a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,}$/.test(e) ? e : '';
+}
+function ok_(extra) { var o = { ok: true }; Object.keys(extra || {}).forEach(function (k) { o[k] = extra[k]; }); return o; }
+function no_(message, extra) { var o = ok_(extra); o.ok = false; o.message = message; return o; }
+
+var ACTIONS = {
+  register: function (q) {
+    var email = emailOf_(q.email), u = { first: text_(q.first), last: text_(q.last), position: text_(q.position), org: text_(q.org) };
+    if (!email || Object.keys(u).some(function (k) { return !u[k] || u[k].length > 100; })) return no_('กรุณากรอกข้อมูลให้ครบและถูกต้อง');
+    if (!goodPassword_(q.password)) return no_(MSG.policy);
+    if (bump_('register', 3600) > REGISTER_PER_HOUR) return no_('มีคำขอจำนวนมาก กรุณาลองใหม่ภายหลัง');
+    return locked_(function () {
+      var users = rows_('USERS');
+      u.email = email; u.status = 'PENDING'; u.created_at = stamp_();
+      setPassword_(u, q.password); // คำนวณเสมอ เพื่อไม่ให้เวลาตอบบอกว่าอีเมลมีบัญชีหรือไม่
+      var exists = users.some(function (x) { return x.email === email; });
+      if (!exists && users.filter(function (x) { return x.status === 'PENDING'; }).length < MAX_PENDING) {
+        users.push(u);
+        write_('USERS', users);
+        if (bump_('notify', 3600) <= 5) admins_().forEach(function (a) {
+          mail_(a, 'มีคำขอลงทะเบียนใหม่', 'มีผู้ลงทะเบียนรออนุมัติ เปิดหน้าสมาชิกเพื่อตรวจสอบ');
+        });
+      }
+      return ok_({ message: MSG.registered });
+    });
+  },
+  login: function (q) {
+    var email = emailOf_(q.email), key = 'fail:' + sha_(email);
+    if (count_(key) >= MAX_FAILS) return no_(MSG.locked);
+    return locked_(function () {
+      var u = rows_('USERS').filter(function (x) { return x.email === email; })[0];
+      var good = same_(hash_(String(q.password || '').slice(0, 64), u ? u.salt : 'none'), u ? u.hash : '-');
+      if (!good || !u || u.status !== 'ACTIVE') { bump_(key, FAIL_SECONDS); return no_(MSG.login); }
+      clear_(key);
+      return ok_({ session: newSession_(email), name: u.first + ' ' + u.last });
+    });
+  },
+  enter: function (q) {
+    var key = 'enter:' + sha_(String(q.code || ''));
+    return locked_(function () {
+      var email = CacheService.getScriptCache().get(key);
+      clear_(key);
+      return email ? ok_({ session: newSession_('admin:' + email) }) : no_(MSG.session, { auth: false });
+    });
+  },
+  logout: function (q) {
+    var h = sha_(String(q.session || ''));
+    return locked_(function () { write_('SESSIONS', rows_('SESSIONS').filter(function (s) { return s.token_hash !== h; })); return ok_(); });
+  },
+  data: function (q) {
+    var u = sessionUser_(q.session);
+    if (!u) return no_(MSG.session, { auth: false });
+    function get(url) {
+      var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+      return res.getResponseCode() === 200 ? JSON.parse(res.getContentText()) : null;
+    }
+    var summary = get(setting_('SUMMARY_URL'));
+    if (!summary) return no_(MSG.error);
+    return ok_({ summary: summary, target: get(setting_('TARGET_URL')), name: (u.first + ' ' + u.last).trim(), admin: !!u.admin });
+  },
+  forgot: function (q) {
+    var email = emailOf_(q.email);
+    if (!email) return no_('กรุณากรอกอีเมลให้ถูกต้อง');
+    if (bump_('reset:' + sha_(email), 3600) > RESET_PER_HOUR) return ok_({ message: MSG.forgot });
+    return locked_(function () {
+      var users = rows_('USERS');
+      var u = users.filter(function (x) { return x.email === email && x.status === 'ACTIVE'; })[0];
+      if (u) {
+        var token = random_();
+        u.reset_hash = sha_(token); u.reset_expires = String(now_() + RESET_MS);
+        write_('USERS', users);
+        mail_(email, 'ตั้งรหัสผ่านใหม่', 'เปิดลิงก์นี้ภายใน 30 นาทีเพื่อตั้งรหัสผ่านใหม่ (ใช้ได้ครั้งเดียว)\n' + setting_('APP_URL') + '#reset=' + token + '\n\nถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร');
+      }
+      return ok_({ message: MSG.forgot });
+    });
+  },
+  reset: function (q) {
+    if (!goodPassword_(q.password)) return no_(MSG.policy);
+    var h = sha_(String(q.token || ''));
+    return locked_(function () {
+      var users = rows_('USERS');
+      var u = users.filter(function (x) { return x.reset_hash === h && Number(x.reset_expires) > now_() && x.status === 'ACTIVE'; })[0];
+      if (!u) return no_(MSG.badReset);
+      setPassword_(u, q.password); u.reset_hash = ''; u.reset_expires = '';
+      write_('USERS', users);
+      dropSessions_(u.email);
+      clear_('fail:' + sha_(u.email));
+      mail_(u.email, 'เปลี่ยนรหัสผ่านแล้ว', 'รหัสผ่านของคุณถูกเปลี่ยน ถ้าไม่ใช่คุณ กรุณาแจ้งผู้ดูแลระบบ');
+      return ok_({ message: 'ตั้งรหัสผ่านใหม่แล้ว กรุณาเข้าสู่ระบบ' });
+    });
+  },
+  change: function (q) {
+    var me = sessionUser_(q.session);
+    if (!me) return no_(MSG.session, { auth: false });
+    if (me.admin) return no_('บัญชีผู้ดูแลเข้าด้วย Gmail ไม่มีรหัสผ่านให้เปลี่ยน');
+    if (!goodPassword_(q.password)) return no_(MSG.policy);
+    var key = 'fail:' + sha_(me.email);
+    if (count_(key) >= MAX_FAILS) return no_(MSG.locked);
+    return locked_(function () {
+      var users = rows_('USERS');
+      var u = users.filter(function (x) { return x.email === me.email; })[0];
+      if (!same_(hash_(String(q.oldPassword || '').slice(0, 64), u.salt), u.hash)) { bump_(key, FAIL_SECONDS); return no_('รหัสผ่านเดิมไม่ถูกต้อง'); }
+      setPassword_(u, q.password); u.reset_hash = ''; u.reset_expires = '';
+      write_('USERS', users);
+      dropSessions_(u.email, sha_(q.session));
+      mail_(u.email, 'เปลี่ยนรหัสผ่านแล้ว', 'รหัสผ่านของคุณถูกเปลี่ยน ถ้าไม่ใช่คุณ กรุณาแจ้งผู้ดูแลระบบ');
+      return ok_({ message: 'เปลี่ยนรหัสผ่านแล้ว' });
+    });
+  }
+};
+function doPost(e) {
+  var out;
+  try {
+    var body = e && e.postData && e.postData.contents;
+    if (!body || body.length > 4000) throw new Error('bad request');
+    var q = JSON.parse(body);
+    if (!Object.prototype.hasOwnProperty.call(ACTIONS, q.action)) throw new Error('bad action');
+    out = ACTIONS[q.action](q);
+  } catch (err) {
+    console.error(err && err.message);
+    out = no_(MSG.error);
+  }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
