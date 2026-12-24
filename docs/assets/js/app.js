@@ -345,3 +345,18 @@ var TABS = [
   { id: 'trend', title: 'แนวโน้มผลการดำเนินงาน', sub: 'กราฟ', icon: 'fa-chart-line', pages: periodPages(false, true) },
   { id: 'covtrend', title: 'แนวโน้มความครอบคลุม', sub: 'กราฟ', icon: 'fa-arrow-trend-up', pages: periodPages(true, true) }
 ];
+
+/* เมนูลิงก์ภายนอก: เติมท้ายแถวเมนูหลักทุกครั้งที่โครงกลางวาดเมนูใหม่ (ไม่แก้โครงกลาง) */
+var LINKS = [{ title: 'Dashboard ข้อมูลประชากร', sub: 'เปิดในแท็บใหม่', icon: 'fa-people-group', url: 'https://person-hdc-mhs1.datamindsets.net/' }];
+(function () {
+  var cats = document.getElementById('cats');
+  new MutationObserver(function () {
+    if (cats.querySelector('.ext')) return;
+    LINKS.forEach(function (l) {
+      var a = document.createElement('a');
+      a.className = 'cat-btn ext'; a.href = l.url; a.target = '_blank'; a.rel = 'noopener';
+      a.innerHTML = '<i class="fa-solid ' + l.icon + '"></i><span><b>' + l.title + '</b><small>' + l.sub + '</small></span>';
+      cats.appendChild(a);
+    });
+  }).observe(cats, { childList: true });
+})();

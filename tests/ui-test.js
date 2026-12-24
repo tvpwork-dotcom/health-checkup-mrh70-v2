@@ -53,6 +53,9 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   const [download] = await Promise.all([page.waitForEvent('download'), page.locator('.btn-xlsx').first().click()]);
   assert.ok(download.suggestedFilename().endsWith('.xlsx'));
   console.log('ok ตัวกรองวันที่และส่งออก Excel');
+  assert.equal(await page.locator('#cats a.ext').getAttribute('href'), 'https://person-hdc-mhs1.datamindsets.net/');
+  assert.equal(await page.locator('#cats a.ext').count(), 1);
+  console.log('ok เมนู Dashboard ข้อมูลประชากร');
   const off = await open(true, 1440);
   assert.match(await off.page.locator('#content').innerText(), /N\/A/);
   console.log('ok แหล่งข้อมูลล่มขึ้น N/A');
