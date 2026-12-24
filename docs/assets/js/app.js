@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.16.0'
+  version: '1.17.0'
 };
 var DATE_FILTER = true;
 var BASE = 'แม่สะเรียง';
@@ -21,7 +21,23 @@ async function fetchJson(url) {
     return await res.json();
   } finally { clearTimeout(timer); }
 }
+/* ปิดทีละแท็บตามหลังบ้าน (site-gate.js ให้ window.MSTabs) ผู้ดูแลเห็นครบ โดยมีป้าย "ปิดอยู่" */
+var TABSTATE = { hidden: [], preview: [], has: function () { return false; } };
+function closedTo(list, id) { return list.indexOf(id) >= 0 || list.indexOf(id.split('/')[0]) >= 0; }
+function pruneTabs() {
+  for (var i = TABS.length - 1; i >= 0; i--) {
+    var tab = TABS[i];
+    tab.pages = tab.pages.filter(function (p) { return !TABSTATE.has(tab.id + '/' + p.id); });
+    if (!tab.pages.length) TABS.splice(i, 1);
+  }
+  if (!TABS.length) TABS.push({ id: 'none', title: '', sub: '', icon: '', pages: [{ id: 'none', title: '', noDates: true,
+    render: function (el) { add(el, 'state-box', 'ยังไม่มีแท็บที่เปิดให้ดู'); } }] });
+  var h = location.hash.slice(1); // ลิงก์ตรงไปแท็บที่ปิด: โครงกลางแสดงแท็บแรกที่เปิดอยู่ ล้างที่อยู่ให้ตรงกัน
+  if (h && TABSTATE.has(h)) history.replaceState(null, '', location.pathname + location.search);
+}
+
 async function loadData() {
+  if (window.MSTabs) { TABSTATE = await window.MSTabs; pruneTabs(); }
   var cfg = window.DASHBOARD_CONFIG, ds = null;
   if (window.MSAuth && await MSAuth.required()) {
     var r = await MSAuth.data();
@@ -425,6 +441,7 @@ function csvText(aoa, sep) {
 }
 /** เปิดแท็บ Monitor ตามช่วงเวลา ของช่วงที่มีวันที่ d */
 function openPeriod(page, d) {
+  if (TABSTATE.has('monitor/' + page)) return;
   if (page !== 'range') SEL[page] = MSCalc.buckets([d], 0, 0, page)[0].key;
   location.hash = 'monitor/' + page;
 }
@@ -497,7 +514,7 @@ function perf(el, data, range) {
   var s = msScope(data), p = HCCore.parts(s.e, data.ds, { i0: f.i0, i1: f.i1, age: -1, gender: '' });
   var label = HCCore.thaiDate(range.from) + ' ถึง ' + HCCore.thaiDate(range.to);
   var links = add(el, 'period-links', '<span class="flabel">ดูตามช่วงเวลา</span>');
-  PERIODS.forEach(function (x) {
+  PERIODS.filter(function (x) { return !TABSTATE.has('monitor/' + x[0]); }).forEach(function (x) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'btn btn-soft'; b.textContent = x[1];
     b.onclick = function () { openPeriod(x[0], range.to); };
@@ -585,11 +602,24 @@ var TABS = [
 ];
 
 /* เมนูลิงก์ภายนอก: เติมท้ายแถวเมนูหลักทุกครั้งที่โครงกลางวาดเมนูใหม่ (ไม่แก้โครงกลาง) */
-var LINKS = [{ title: 'Dashboard ข้อมูลประชากร', sub: 'เปิดในแท็บใหม่', icon: 'fa-people-group', url: 'https://person-hdc-mhs1.datamindsets.net/' }];
+var LINKS = [{ id: 'population', title: 'Dashboard ข้อมูลประชากร', sub: 'เปิดในแท็บใหม่', icon: 'fa-people-group', url: 'https://person-hdc-mhs1.datamindsets.net/' }];
 (function () {
   var cats = document.getElementById('cats');
+  /** ผู้ดูแล: ติดป้ายเมนูที่คนทั่วไปไม่เห็น */
+  function mark(row) {
+    Array.prototype.forEach.call(row.querySelectorAll('a[href^="#"]'), function (a) {
+      var id = a.getAttribute('href').slice(1);
+      if (!id || a.querySelector('.tab-off') || !closedTo(TABSTATE.preview, row.id === 'cats' ? id.split('/')[0] : id)) return;
+      var tag = document.createElement('em'); tag.className = 'tab-off'; tag.textContent = ' (ปิดอยู่)';
+      (a.querySelector('small') || a).appendChild(tag);
+    });
+  }
+  var subs = document.getElementById('subs');
+  new MutationObserver(function () { mark(subs); }).observe(subs, { childList: true });
   new MutationObserver(function () {
-    if (cats.querySelector('.ext')) return;
+    if (cats.querySelector('.home')) return; // ดูปุ่มหน้าหลัก เพราะลิงก์ภายนอกอาจถูกปิด
+    if (cats.querySelector('a[href="#none/none"]')) cats.innerHTML = '';
+    mark(cats);
     var home = document.createElement('a');
     home.className = 'cat-btn home'; home.href = '#';
     home.innerHTML = '<i class="fa-solid fa-house"></i><span><b>หน้าหลัก</b><small>กลับหน้าแรก</small></span>';
@@ -603,10 +633,10 @@ var LINKS = [{ title: 'Dashboard ข้อมูลประชากร', sub: 
       window.scrollTo(0, 0);
     };
     cats.insertBefore(home, cats.firstChild);
-    LINKS.forEach(function (l) {
+    LINKS.filter(function (l) { return !TABSTATE.has(l.id); }).forEach(function (l) {
       var a = document.createElement('a');
-      a.className = 'cat-btn ext'; a.href = l.url; a.target = '_blank'; a.rel = 'noopener';
-      a.innerHTML = '<i class="fa-solid ' + l.icon + '"></i><span><b>' + l.title + '</b><small>' + l.sub + '</small></span>';
+      a.className = 'cat-btn ext'; a.href = l.url; if (closedTo(TABSTATE.preview, l.id)) a.title = 'ปิดอยู่สำหรับคนทั่วไป'; a.target = '_blank'; a.rel = 'noopener';
+      a.innerHTML = '<i class="fa-solid ' + l.icon + '"></i><span><b>' + l.title + '</b><small>' + l.sub + (closedTo(TABSTATE.preview, l.id) ? ' (ปิดอยู่)' : '') + '</small></span>';
       cats.appendChild(a);
     });
   }).observe(cats, { childList: true });

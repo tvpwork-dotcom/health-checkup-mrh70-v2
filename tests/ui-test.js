@@ -396,6 +396,28 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.deepEqual(two.errors, []);
   gas.ctx.apiTotpPolicy(false);
   console.log('ok ยืนยันตัวตน 2 ชั้น: ลิงก์ดาวน์โหลด สแกน QR ใช้รหัสเข้า และรีเซ็ต');
+  {
+    const t = await open(false, 1440, fixture, { open: true, hidden_tabs: ['trend', 'result/age', 'monitor/week', 'population'] });
+    await t.page.waitForSelector('#cats a[href="#overview/summary"]');
+    assert.equal(await t.page.locator('#cats a[href^="#trend/"]').count(), 0);
+    assert.equal(await t.page.locator('#cats a.ext').count(), 0);
+    await t.page.evaluate(() => { location.hash = 'result/age'; });
+    await t.page.waitForSelector('#subs a.active[href="#result/district"]');
+    assert.equal(await t.page.locator('#subs a[href="#result/age"]').count(), 0);
+    await t.page.evaluate(() => { location.hash = 'trend/week'; });
+    await t.page.waitForSelector('.ig-cum');
+    await t.page.evaluate(() => { location.hash = 'perf/calendar'; });
+    await t.page.waitForSelector('.period-links button');
+    assert.equal(await t.page.locator('.period-links button', { hasText: 'รายสัปดาห์' }).count(), 0);
+    assert.deepEqual(t.errors, []);
+    const all = await open(false, 390, fixture, { open: true, hidden_tabs: ['overview', 'perf', 'result', 'monitor', 'coverage', 'trend', 'covtrend'] });
+    await all.page.waitForSelector('#content .state-box');
+    assert.match(await all.page.locator('#content').innerText(), /ยังไม่มีแท็บที่เปิดให้ดู/);
+    assert.equal(await all.page.locator('#cats a[href="#none/none"]').count(), 0);
+    assert.equal(await all.page.locator('#cats a.home').count(), 1);
+    assert.deepEqual(all.errors, []);
+    console.log('ok ปิดทีละแท็บ: ซ่อนเมนู กันลิงก์ตรง และปิดครบทุกแท็บ');
+  }
   const off = await open(true, 1440);
   assert.match(await off.page.locator('#content').innerText(), /N\/A/);
   console.log('ok แหล่งข้อมูลล่มขึ้น N/A');
