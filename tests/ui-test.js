@@ -210,6 +210,21 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     assert.equal(await p.locator('.app').isVisible(), false);
   }
   console.log('ok ปิดปรับปรุง: เฉพาะผู้ดูแลที่ล็อกอินเห็นเว็บ');
+  // ผลตรวจผู้ดูแลตอบช้ากว่าตัวจับเวลา: ต้องไม่เผยหน้าเว็บก่อนรู้ผล
+  const slow = await browser.newContext();
+  await slow.addInitScript(() => localStorage.setItem('ms-v2-session', 'x'));
+  const sp = await slow.newPage();
+  await sp.route(/^https:/, async (route) => {
+    const u = route.request().url();
+    if (u.includes('site-status-maesariang-v2.json')) return route.fulfill({ json: { open: false, message: '' } });
+    if (u.includes('script.google.com/macros')) { await new Promise((ok) => setTimeout(ok, 8000)); return route.fulfill({ json: { ok: false } }); }
+    return route.abort();
+  });
+  await sp.goto(base, { waitUntil: 'domcontentloaded' });
+  await sp.waitForTimeout(6500);
+  assert.equal(await sp.locator('body').isVisible(), false);
+  await sp.waitForSelector('#sg');
+  console.log('ok ระหว่างรอตรวจผู้ดูแล ไม่เผยหน้าเว็บที่ปิดอยู่');
   const off = await open(true, 1440);
   assert.match(await off.page.locator('#content').innerText(), /N\/A/);
   console.log('ok แหล่งข้อมูลล่มขึ้น N/A');
