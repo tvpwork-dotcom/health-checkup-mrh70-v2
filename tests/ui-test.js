@@ -45,6 +45,8 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   const active = ms.reduce((s, u) => s + u.total - u.cancelled, 0);
   assert.equal(await page.locator('#cats a[href^="#"]').nth(1).getAttribute('href'), '#overview/summary');
   assert.equal(await page.locator('.ig-cum .ig-num b').innerText(), active.toLocaleString('en-US'));
+  const stamp = await page.evaluate(() => partialText({ partial_date: '2026-12-24', fetched_at: '2026-12-24T13:56:00Z' }));
+  assert.equal(stamp, '24 ธันวาคม 2569 ณ เวลา 20:56 น.');
   console.log('ok หน้าแรกเป็นภาพรวมพร้อมอินโฟกราฟิก');
   await page.evaluate(() => { location.hash = 'perf/calendar'; render(); });
   assert.equal(await page.locator('table.heat tfoot td.sumcol').innerText(), active.toLocaleString('th-TH'));

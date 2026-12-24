@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพและยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.12.0'
+  version: '1.12.1'
 };
 var DATE_FILTER = true;
 var BASE = 'แม่สะเรียง';
@@ -125,7 +125,7 @@ function notes(el, data, f, extra) {
     return u.name + ' ไม่ปรากฏในต้นทาง แสดงผลงานเป็น N/A' + (t === null ? '' : ' (' + GOAL + ' = ' + fmt(t) + ' คน ยังนับรวมในเป้าหมายอำเภอ)');
   });
   note(el, [!data.tg && 'โหลดไฟล์เป้าหมายไม่ได้ ความครอบคลุมแสดง N/A', !lim.ok && 'N/A: ' + lim.reason,
-    data.ds.partial_date && f.i1 === data.dates.indexOf(data.ds.partial_date) && 'ข้อมูลวันที่ ' + HCCore.thaiDate(data.ds.partial_date) + ' ยังไม่ครบวัน']
+    data.ds.partial_date && f.i1 === data.dates.indexOf(data.ds.partial_date) && 'ข้อมูลวันที่ ' + partialText(data.ds)]
     .concat(missing, extra || []));
 }
 /* ---------- กราฟสีสัน ---------- */
@@ -225,7 +225,7 @@ function infoCard(el, data) {
     network: 'เครือข่ายบริการสุขภาพอำเภอแม่สะเรียง', title: 'รายงานความก้าวหน้า', subtitle: 'ลงทะเบียนตรวจสุขภาพ', highlight: 'ของขวัญปีใหม่',
     asOf: window.HCInfographic.asOf(at),
     cum: { label: 'ยอดสะสมทั้งหมด', value: t.cum, note: GOAL + ' ' + fmt(t.goal) + ' คน · ครอบคลุม ' + (has(t.cov) ? fmt(t.cov) + '%' : 'N/A') },
-    day: { label: isToday ? 'ยอดวันนี้' : 'ยอดวันล่าสุดของข้อมูล', value: t.day, note: HCCore.thaiDate(ds.dates[last]) + (ds.partial_date === ds.dates[last] ? ' (ยังไม่ครบวัน)' : '') },
+    day: { label: isToday ? 'ยอดวันนี้' : 'ยอดวันล่าสุดของข้อมูล', value: t.day, note: ds.partial_date === ds.dates[last] ? partialText(ds) : HCCore.thaiDate(ds.dates[last]) },
     sex: { male: t.male, female: t.female, other: t.other },
     ages: ages,
     table: { title: 'ข้อมูลแยกตามสถานบริการ', columns: columns, rows: rows.map(function (r) { return { name: r.u.name, hospital: r.u.type === 'โรงพยาบาล', cells: shown(r.x) }; }), total: shown(t) },
@@ -379,6 +379,11 @@ function coverageAges(el, data, range) {
 }
 
 /* ---------- Monitor และแนวโน้มตามช่วงเวลา ---------- */
+/** วันที่ข้อมูลยังเดินอยู่ บอกเวลาของข้อมูลชุดล่าสุด (เวลาไทย) ไม่ใช่เวลาที่เปิดเว็บ */
+function partialText(ds) {
+  return new Date(ds.partial_date + 'T00:00:00Z').toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) + ' ณ เวลา ' + HCCore.thaiDateTime(ds.fetched_at).split(' ').slice(-2).join(' ');
+}
+
 /** ค่าของกลุ่มดัชนีวันที่: cov = ความครอบคลุมสะสม ณ วันสุดท้ายของกลุ่ม */
 function measure(s, idx, cov) {
   if (!idx.length) return null;
@@ -478,7 +483,7 @@ function calendar(g, data, days, o) {
   var footHtml = '<tr><th class="name">' + foot + '</th><td class="sumcol">' + esc(fmt(total)) + '</td>' + day.map(function (v) { return '<td>' + (v === null ? '–' : esc(fmt(v))) + '</td>'; }).join('') + '</tr>';
   add(body, 'heat-wrap', '<table class="heat"><thead>' + head + '</thead><tbody>' + rowsHtml + '</tbody><tfoot>' + footHtml + '</tfoot></table>');
   Array.prototype.forEach.call(body.querySelectorAll('.th-link'), function (b) { b.onclick = function () { openPeriod('week', b.getAttribute('data-date')); }; });
-  add(body, 'card-sub', (weekly ? 'สัปดาห์เริ่มวันจันทร์ นับเฉพาะวันในช่วงที่เลือก' : 'หัวตารางสีอ่อน = เสาร์–อาทิตย์') + (cols.some(function (c) { return c.partial; }) ? ' · * มีวันที่ยังไม่จบวัน' : '') + ' · กดหัวคอลัมน์เพื่อดูรายสัปดาห์');
+  add(body, 'card-sub', (weekly ? 'สัปดาห์เริ่มวันจันทร์ นับเฉพาะวันในช่วงที่เลือก' : 'หัวตารางสีอ่อน = เสาร์–อาทิตย์') + (cols.some(function (c) { return c.partial; }) ? ' · * รวมข้อมูลวันที่ ' + partialText(data.ds) : '') + ' · กดหัวคอลัมน์เพื่อดูรายสัปดาห์');
   analysisBox(body, MSCalc.analyze(labels, day, { unit: unit, time: true, cumulative: cov })
     .concat(MSCalc.analyze(rows.map(function (r) { return r.name; }), rows.map(function (r) { return r.total; }), { unit: unit, cumulative: cov }).map(function (t) { return 'รายหน่วยบริการ · ' + t; })));
 }
