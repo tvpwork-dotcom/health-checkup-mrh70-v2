@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.17.0'
+  version: '1.18.0'
 };
 var DATE_FILTER = true;
 var BASE = 'แม่สะเรียง';
@@ -36,6 +36,38 @@ function pruneTabs() {
   if (h && TABSTATE.has(h)) history.replaceState(null, '', location.pathname + location.search);
 }
 
+/** เวลาเผยแพร่ของชุดข้อมูลในฐานข้อมูลกลาง */
+function dataTime(ds) { return Date.parse((ds && (ds.published_at || ds.fetched_at)) || '') || 0; }
+/** อ่านทุกแหล่งพร้อมกันแล้วใช้ชุดที่ใหม่ที่สุด (?t= กันสำเนาค้างในแคชของโฮสต์) */
+async function latestSummary() {
+  var t = '?t=' + Math.floor(Date.now() / 60000);
+  var got = await Promise.all(window.DASHBOARD_CONFIG.dataUrls.map(function (u) {
+    return fetchJson(u + t).catch(function (e) { console.warn(e.message); return null; });
+  }));
+  return got.filter(Boolean).sort(function (a, b) { return dataTime(b) - dataTime(a); })[0] || null;
+}
+
+/* ฐานข้อมูลกลางเปลี่ยน หน้าที่เปิดค้างไว้อัปเดตเองโดยไม่ต้องกดโหลดใหม่ */
+var REFRESH_MS = 60000, refreshing = false;
+async function refreshIfNew() {
+  if (refreshing || document.hidden || document.getElementById('au') || !window.DATA) return;
+  refreshing = true;
+  try {
+    var seen = await latestSummary();
+    if (dataTime(seen) <= dataTime(DATA && DATA.ds)) return;
+    var next = await loadData();
+    if (!next || dataTime(next.ds) <= dataTime(DATA.ds)) return;
+    var y = window.scrollY;
+    DATA = next;
+    var meta = document.querySelector('#meta b');
+    if (meta) meta.textContent = next.updatedAt;
+    render();
+    window.scrollTo(0, y);
+  } catch (e) { console.warn(e.message); } finally { refreshing = false; }
+}
+setInterval(refreshIfNew, REFRESH_MS);
+document.addEventListener('visibilitychange', refreshIfNew);
+
 async function loadData() {
   if (window.MSTabs) { TABSTATE = await window.MSTabs; pruneTabs(); }
   var cfg = window.DASHBOARD_CONFIG, ds = null;
@@ -43,9 +75,7 @@ async function loadData() {
     var r = await MSAuth.data();
     return { ds: r.summary, tg: r.target, dates: r.summary.dates, updatedAt: HCCore.thaiDateTime(r.summary.published_at || r.summary.fetched_at) };
   }
-  for (var i = 0; i < cfg.dataUrls.length && !ds; i++) {
-    try { ds = await fetchJson(cfg.dataUrls[i]); } catch (e) { console.warn(e.message); }
-  }
+  ds = await latestSummary();
   if (!ds) return null;
   var tg = null;
   try { tg = await fetchJson(cfg.targetUrl); } catch (e) { console.warn(e.message); }

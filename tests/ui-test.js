@@ -20,7 +20,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     await page.route(/^https:/, (route) => {
       const url = route.request().url();
       if (url.includes('site-status-maesariang-v2.json')) return status ? route.fulfill({ json: status }) : route.fulfill({ status: 404, body: '' });
-      if (url.endsWith('public-summary.json')) return offline ? route.abort() : route.fulfill({ body, contentType: 'application/json' });
+      if (url.includes('public-summary.json')) return offline ? route.abort() : route.fulfill({ body, contentType: 'application/json' });
       const lib = Object.keys(LIBS).find((k) => url.includes(k));
       return lib ? route.fulfill({ path: path.join(nm, LIBS[lib]), contentType: 'text/javascript' }) : route.abort();
     });
@@ -270,7 +270,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
       const u = route.request().url();
       if (u.includes('site-status-maesariang-v2.json')) return route.fulfill({ json: { open: false, message: '' } });
       if (u.includes('script.google.com/macros')) return route.fulfill({ json: gas.call(route.request().postDataJSON()) });
-      if (u.endsWith('public-summary.json')) return route.fulfill({ body: fixture, contentType: 'application/json' });
+      if (u.includes('public-summary.json')) return route.fulfill({ body: fixture, contentType: 'application/json' });
       const lib = Object.keys(LIBS).find((k) => u.includes(k));
       return lib ? route.fulfill({ path: path.join(nm, LIBS[lib]), contentType: 'text/javascript' }) : route.abort();
     });
@@ -315,7 +315,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
       const u = route.request().url();
       if (u.includes('site-status-maesariang-v2.json')) return route.fulfill({ json: flag === null ? { open: true } : { open: true, login_required: flag } });
       if (u.includes('script.google.com/macros')) return route.fulfill({ json: gas.call(route.request().postDataJSON()) });
-      if (u.endsWith('public-summary.json')) return route.fulfill({ body: fixture, contentType: 'application/json' });
+      if (u.includes('public-summary.json')) return route.fulfill({ body: fixture, contentType: 'application/json' });
       const lib = Object.keys(LIBS).find((k) => u.includes(k));
       return lib ? route.fulfill({ path: path.join(nm, LIBS[lib]), contentType: 'text/javascript' }) : route.abort();
     });
@@ -333,7 +333,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   await stale.route(/^https:/, async (route) => {
     const u = route.request().url();
     if (u.includes('site-status-maesariang-v2.json')) { await new Promise((ok) => setTimeout(ok, 800)); return route.fulfill({ json: { open: true, login_required: true } }); }
-    if (u.endsWith('public-summary.json')) { loads++; return route.fulfill({ body: fixture, contentType: 'application/json' }); }
+    if (u.includes('public-summary.json')) { loads++; return route.fulfill({ body: fixture, contentType: 'application/json' }); }
     const lib = Object.keys(LIBS).find((k) => u.includes(k));
     return lib ? route.fulfill({ path: path.join(nm, LIBS[lib]), contentType: 'text/javascript' }) : route.abort();
   });
@@ -417,6 +417,32 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     assert.equal(await all.page.locator('#cats a.home').count(), 1);
     assert.deepEqual(all.errors, []);
     console.log('ok ปิดทีละแท็บ: ซ่อนเมนู กันลิงก์ตรง และปิดครบทุกแท็บ');
+  }
+  {
+    const live = { ...JSON.parse(fixture), published_at: '2026-12-24T01:00:00Z' };
+    const box = { toString: () => JSON.stringify(live) };
+    const u = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await u.route(/^https:/, (route) => {
+      const url = route.request().url();
+      if (url.includes('public-summary.json')) return route.fulfill({ body: String(box), contentType: 'application/json' });
+      const lib = Object.keys(LIBS).find((k) => url.includes(k));
+      return lib ? route.fulfill({ path: path.join(nm, LIBS[lib]), contentType: 'text/javascript' }) : route.fulfill({ status: 404, body: '' });
+    });
+    await u.goto(base + '#result/district');
+    await u.waitForSelector('#subs a.active[href="#result/district"]');
+    const before = await u.locator('#meta b').first().innerText();
+    live.published_at = '2026-12-25T02:15:00Z';
+    await u.evaluate(() => refreshIfNew());
+    const after = await u.locator('#meta b').first().innerText();
+    assert.notEqual(after, before);
+    assert.match(after, /25 ธ\.ค\. 2569 09:15/);
+    assert.equal(await u.evaluate(() => location.hash), '#result/district');
+    assert.match(await u.evaluate(() => exportStamp()), /25 ธันวาคม 2569 09:15/);
+    live.published_at = '2026-12-20T00:00:00Z'; // ชุดเก่ากว่าต้องไม่ทับของใหม่
+    await u.evaluate(() => refreshIfNew());
+    assert.equal(await u.locator('#meta b').first().innerText(), after);
+    await u.close();
+    console.log('ok ฐานข้อมูลกลางเปลี่ยน หน้าที่เปิดค้างอัปเดตเวลาเอง');
   }
   const off = await open(true, 1440);
   assert.match(await off.page.locator('#content').innerText(), /N\/A/);
