@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.18.0'
+  version: '1.18.1'
 };
 var DATE_FILTER = true;
 var BASE = 'แม่สะเรียง';
@@ -38,6 +38,8 @@ function pruneTabs() {
 
 /** เวลาเผยแพร่ของชุดข้อมูลในฐานข้อมูลกลาง */
 function dataTime(ds) { return Date.parse((ds && (ds.published_at || ds.fetched_at)) || '') || 0; }
+/** เวลาที่แสดงทุกจุด = เวลาที่ดึงข้อมูลจากต้นทาง (ส่วน dataTime ใช้ตรวจว่ามีชุดเผยแพร่ใหม่) */
+function shownAt(ds) { return ds.fetched_at || ds.published_at; }
 /** อ่านทุกแหล่งพร้อมกันแล้วใช้ชุดที่ใหม่ที่สุด (?t= กันสำเนาค้างในแคชของโฮสต์) */
 async function latestSummary() {
   var t = '?t=' + Math.floor(Date.now() / 60000);
@@ -73,13 +75,13 @@ async function loadData() {
   var cfg = window.DASHBOARD_CONFIG, ds = null;
   if (window.MSAuth && await MSAuth.required()) {
     var r = await MSAuth.data();
-    return { ds: r.summary, tg: r.target, dates: r.summary.dates, updatedAt: HCCore.thaiDateTime(r.summary.published_at || r.summary.fetched_at) };
+    return { ds: r.summary, tg: r.target, dates: r.summary.dates, updatedAt: HCCore.thaiDateTime(shownAt(r.summary)) };
   }
   ds = await latestSummary();
   if (!ds) return null;
   var tg = null;
   try { tg = await fetchJson(cfg.targetUrl); } catch (e) { console.warn(e.message); }
-  return { ds: ds, tg: tg, dates: ds.dates, updatedAt: HCCore.thaiDateTime(ds.published_at || ds.fetched_at) };
+  return { ds: ds, tg: tg, dates: ds.dates, updatedAt: HCCore.thaiDateTime(shownAt(ds)) };
 }
 
 /* ---------- ขอบเขตข้อมูล ---------- */

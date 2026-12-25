@@ -419,7 +419,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     console.log('ok ปิดทีละแท็บ: ซ่อนเมนู กันลิงก์ตรง และปิดครบทุกแท็บ');
   }
   {
-    const live = { ...JSON.parse(fixture), published_at: '2026-12-24T01:00:00Z' };
+    const live = { ...JSON.parse(fixture), published_at: '2026-12-24T01:00:00Z', fetched_at: '2026-12-24T00:50:00Z' };
     const box = { toString: () => JSON.stringify(live) };
     const u = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await u.route(/^https:/, (route) => {
@@ -432,12 +432,13 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     await u.waitForSelector('#subs a.active[href="#result/district"]');
     const before = await u.locator('#meta b').first().innerText();
     live.published_at = '2026-12-25T02:15:00Z';
+    live.fetched_at = '2026-12-25T02:07:00Z'; // หน้าเว็บแสดงเวลาที่ดึง ไม่ใช่เวลาเผยแพร่
     await u.evaluate(() => refreshIfNew());
     const after = await u.locator('#meta b').first().innerText();
     assert.notEqual(after, before);
-    assert.match(after, /25 ธ\.ค\. 2569 09:15/);
+    assert.match(after, /25 ธ\.ค\. 2569 09:07/);
     assert.equal(await u.evaluate(() => location.hash), '#result/district');
-    assert.match(await u.evaluate(() => exportStamp()), /25 ธันวาคม 2569 09:15/);
+    assert.match(await u.evaluate(() => exportStamp()), /25 ธันวาคม 2569 09:07/);
     live.published_at = '2026-12-20T00:00:00Z'; // ชุดเก่ากว่าต้องไม่ทับของใหม่
     await u.evaluate(() => refreshIfNew());
     assert.equal(await u.locator('#meta b').first().innerText(), after);
