@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.27.0'
+  version: '1.28.0'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -321,6 +321,43 @@ function infoCard(el, data) {
   var covered = rows.filter(function (r) { return has(r.x.cov); }).sort(function (a, b) { return b.x.cov - a.x.cov; });
   if (covered.length > 1) lines.push('ความครอบคลุมรายหน่วยสูงสุด ' + covered[0].u.name + ' ร้อยละ ' + fmt(covered[0].x.cov) + ' ต่ำสุด ' + covered[covered.length - 1].u.name + ' ร้อยละ ' + fmt(covered[covered.length - 1].x.cov));
   if (lines.length) analysisBox(add(wrap, 'card'), lines);
+}
+/** ภาพรวมกลุ่มอายุ: ยอดสะสมทั้งหมดของข้อมูล (ต้นทางไม่มีอายุแยกรายวัน จึงไม่กรองช่วงวันที่) เป้าหมาย 30% Type 1 + 3 แยกช่วงอายุเดียวกัน */
+function ageModel(data) {
+  var goalOf = function (list, age) { return MSCalc.goal(MSCalc.target(list, { type: '13', gender: '', age: age })); };
+  F = { status: 'active', unit: '', utype: '', gender: '', age: -1, ttype: '13', district: '' };
+  var all = targetUnits(data, BASE);
+  return {
+    network: 'เครือข่ายบริการสุขภาพอำเภอแม่สะเรียง', system: 'Dashboard กำกับติดตาม HEALTH CHECKUP 2570',
+    title: 'ผลการลงทะเบียนตามกลุ่มอายุ', highlight: 'รายหน่วยบริการ',
+    lead: [window.EXPORT_SOURCES[1], window.EXPORT_SOURCES[0]], refs: window.EXPORT_SOURCES.slice(2),
+    asOf: window.HCInfographic.asOf(shownAt(data.ds)), ages: HCCore.AGES,
+    rows: msUnits(data).map(function (u) {
+      var list = targetUnits(data, BASE, u.code);
+      var counts = u.in_source ? u.age.map(function (v, i) { return v - u.age_c[i]; }) : null;
+      return { name: u.name, counts: counts, total: counts && counts.reduce(function (x, y) { return x + y; }, 0),
+        goals: HCCore.AGES.map(function (_, i) { return tgt0(list, i, goalOf); }), goal: tgt0(list, -1, goalOf) };
+    }),
+    goals: HCCore.AGES.map(function (_, i) { return tgt0(all, i, goalOf); }), goal: tgt0(all, -1, goalOf)
+  };
+}
+function tgt0(list, age, goalOf) { var v = list.length ? goalOf(list, age) : null; return v === undefined ? null : v; }
+function ageOverview(el, data) {
+  var m = ageModel(data);
+  var wrap = add(el, 'ig-grid ag-page');
+  var tools = add(wrap, 'tools', '<button type="button" class="btn btn-soft ag-png"><i class="fa-solid fa-image"></i> บันทึกเป็นรูปภาพ</button> <button type="button" class="btn btn-xlsx ag-xlsx"><i class="fa-solid fa-file-excel"></i> ส่งออก Excel</button>');
+  add(wrap, 'card ag-card', window.MSAge.render(m));
+  var day = data.dates[data.dates.length - 1];
+  tools.querySelector('.ag-png').onclick = function () { window.MSAge.savePng('age-groups-maesariang-' + day + '.png'); };
+  tools.querySelector('.ag-xlsx').onclick = function () {
+    var rows = [['หน่วยบริการ', 'กลุ่มอายุ (ปี)', 'ลงทะเบียนจริง (คน)', GOAL + ' (คน)', 'ความครอบคลุม (%)']];
+    var push = function (name, age, v, goal) { var c = has(v) && goal > 0 ? pctOf(v, goal) : null; rows.push([HCCore.safeCell(name), age, has(v) ? v : 'N/A', has(goal) ? goal : 'N/A', c === null ? 'N/A' : c]); };
+    m.rows.forEach(function (r) { m.ages.forEach(function (a, i) { push(r.name, a, r.counts && r.counts[i], r.goals[i]); }); push(r.name, 'รวม', r.total, r.goal); });
+    var s = window.MSAge.summary(m);
+    m.ages.forEach(function (a, i) { push('รวมทั้งอำเภอ', a, s.counts[i], m.goals[i]); });
+    push('รวมทั้งอำเภอ', 'รวม', s.total, m.goal);
+    xlsx(rows, 'age-groups-maesariang-' + day);
+  };
 }
 function overview(el, data, range) {
   var keys = ['status', 'utype', 'unit', 'ttype', 'gender', 'age'];
@@ -664,7 +701,7 @@ function periodPages(cov, graph) {
   return PERIODS.map(function (p) { return { id: p[0], title: p[1], noDates: p[0] !== 'range', render: periodPage(p[0], cov, graph) }; });
 }
 var TABS = [
-  { id: 'overview', title: 'ภาพรวม', sub: 'อำเภอแม่สะเรียง', icon: 'fa-chart-pie', pages: [{ id: 'summary', title: 'สรุปภาพรวม', render: overview }] },
+  { id: 'overview', title: 'ภาพรวม', sub: 'อำเภอแม่สะเรียง', icon: 'fa-chart-pie', pages: [{ id: 'summary', title: 'สรุปภาพรวม', render: overview }, { id: 'age', title: 'ภาพรวมกลุ่มอายุ', noDates: true, render: ageOverview }] },
   { id: 'perf', title: 'Monitor ผลการดำเนินงาน', sub: 'ปฏิทินรายเดือน', icon: 'fa-calendar-days', pages: [{ id: 'calendar', title: 'ปฏิทิน', noDates: true, render: perf }] },
   { id: 'result', title: 'ผลการดำเนินงาน', sub: 'เทียบอำเภอในจังหวัด', icon: 'fa-scale-balanced', pages: [
     { id: 'district', title: 'เปรียบเทียบอำเภอ', render: compareDistricts },

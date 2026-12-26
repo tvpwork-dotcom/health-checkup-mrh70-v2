@@ -1,0 +1,60 @@
+/* ภาพรวมกลุ่มอายุ (ธีม Dashboard: Noto Sans Thai การ์ดขาว น้ำเงิน–เขียวน้ำทะเล) */
+.ag{container-type:inline-size;background:#F0FAFD;border:1px solid #DBEAFE;border-radius:16px;padding:14px;color:#0F172A;font-family:"Noto Sans Thai",sans-serif}
+.card .ag h3::before,.ag h3::before{content:none}
+.ag p,.ag h2,.ag h3,.ag h4,.ag ol{margin:0;padding:0}
+.ag-head{text-align:center;color:#fff;border-radius:14px;padding:12px 16px 14px;background:linear-gradient(135deg,#1E3A8A,#2563EB 48%,#0F766E)}
+.ag-net{font-weight:700;font-size:1rem}.ag-sys{font-size:.86rem;opacity:.9}
+.ag-head h2{font-size:1.55rem;line-height:1.5;color:#fff}.ag-head h2 em{font-style:normal;color:#FDE047}
+.ag-lead{font-size:.88rem;font-weight:600}
+.ag-head .ag-date{display:inline-block;margin-top:6px;padding:2px 20px;border-radius:99px;background:#fff;color:#1E3A8A;font-weight:800;font-size:.9rem}
+.ag-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.ag-kpi{background:#fff;border:1px solid #BAE6FD;border-radius:14px;padding:8px 10px;text-align:center}
+.ag-kpi h4{display:inline-block;background:#0F766E;color:#fff;border-radius:8px;padding:0 14px;font-size:.95rem}
+.ag-kpi p{display:flex;justify-content:center;align-items:baseline;gap:8px;flex-wrap:wrap;color:#1E3A8A;line-height:1.35}
+.ag-kpi p b{font-size:2.2rem;font-weight:800}.ag-kpi p small{font-size:1rem;font-weight:700}.ag-kpi p em{font-style:normal;font-weight:700;font-size:1.2rem;color:#0F766E}
+.ag-kpi span{font-size:.82rem;color:#475569;font-weight:600}
+.ag-kpi.k3{background:linear-gradient(135deg,#FEF9C3,#FFEDD5);border-color:#FDBA74}.ag-kpi.k3 h4{background:#C2410C}.ag-kpi.k3 p{color:#9A3412}
+.ag-body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:12px}
+.ag-box{background:#fff;border:1px solid #BAE6FD;border-radius:14px;padding:10px 12px;min-width:0}
+.ag-box h3,.ag-points h3{font-size:1rem;font-weight:800;color:#0F766E;margin-bottom:6px}
+.ag-bar{display:grid;grid-template-columns:74px minmax(0,1fr);gap:8px;align-items:center;margin:7px 0}
+.ag-age{font-weight:800;color:#1E3A8A;font-size:.92rem;white-space:nowrap}
+.ag-track{height:18px;background:#E2E8F0;border-radius:6px;overflow:hidden}
+.ag-fill{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,#2DD4BF,#0F766E)}
+.ag-fill.a3,.ag-fill.a4{background:linear-gradient(90deg,#38BDF8,#2563EB)}.ag-fill.a5,.ag-fill.a6{background:linear-gradient(90deg,#60A5FA,#1E3A8A)}
+.ag-bar.top .ag-fill{background:linear-gradient(90deg,#FBBF24,#D97706)}.ag-bar.top .ag-age{color:#B45309}
+.ag-bar p{font-size:.78rem;color:#475569;line-height:1.5}.ag-bar p b{color:#0F172A}
+.ag-scroll{overflow-x:auto}
+.ag .ag-table{width:100%;border-collapse:collapse;font-size:.82rem;line-height:1.35}
+.ag .ag-table th,.ag .ag-table td{border:1px solid #E2E8F0;padding:4px 6px;text-align:right;white-space:nowrap;position:static}
+.ag .ag-table thead th{background:#0F766E;color:#fff;text-align:center}
+.ag .ag-table tbody th{text-align:left;background:#fff;color:#0F172A;font-weight:700}
+.ag-table td i{display:block;font-style:normal;font-size:.82em;color:#475569}
+.ag .ag-table td.ag-sum{background:#FEF3C7;font-weight:800;color:#1E3A8A}
+.ag .c1,.ag .ag-table td.c1{background:#FFE4E6}.ag .c2,.ag .ag-table td.c2{background:#FEF3C7}.ag .c3,.ag .ag-table td.c3{background:#CCFBF1}.ag .c4,.ag .ag-table td.c4{background:#86EFAC}.ag .na,.ag .ag-table td.na{background:#F1F5F9;color:#64748B}
+.ag .ag-table tfoot th,.ag .ag-table tfoot td{background:#FBBF24;color:#422006;font-weight:800;text-align:right}
+.ag .ag-table tfoot th{text-align:left}
+.ag .ag-table tfoot tr.ag-goal th,.ag .ag-table tfoot tr.ag-goal td{background:#E0F2FE;color:#0C4A6E}
+.ag-legend{font-size:.76rem;color:#475569;margin-top:6px!important}.ag-legend span{display:inline-block;border-radius:4px;padding:0 8px;margin-left:6px}
+.ag-points{margin-top:12px;background:#fff;border:1px solid #99F6E4;border-left:8px solid #0F766E;border-radius:14px;padding:10px 14px}
+.ag-points ol{list-style:none;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.ag-points li{display:flex;gap:8px;align-items:flex-start;font-size:.88rem;font-weight:600}
+.ag-points li b{flex:0 0 24px;height:24px;border-radius:50%;background:#0F766E;color:#fff;display:flex;align-items:center;justify-content:center;font-size:.8rem}
+.ag-foot{margin-top:10px;text-align:center;font-size:.8rem;color:#475569;line-height:1.7}
+.ag:not(.ag-export) .ag-foot{display:none}
+@container (min-width:720px){.ag-points ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (min-width:1500px){.ag-body{grid-template-columns:minmax(0,4fr) minmax(0,8fr)}}
+@container (max-width:560px){.ag-kpis{grid-template-columns:minmax(0,1fr)}.ag-head h2{font-size:1.2rem}}
+/* รูปที่บันทึก: 1920x1080 (16:9) */
+.ag.ag-export{width:1920px!important;min-height:1080px;box-sizing:border-box;display:flex;flex-direction:column;container-type:normal;border:0;border-radius:0;padding:18px 24px}
+.ag-export .ag-head{padding:8px 16px 10px}.ag-export .ag-net{font-size:21px}.ag-export .ag-sys{font-size:17px}.ag-export .ag-head h2{font-size:34px}.ag-export .ag-lead{font-size:18px}.ag-export .ag-head .ag-date{font-size:19px}
+.ag-export .ag-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.ag-export .ag-kpi h4{font-size:20px}.ag-export .ag-kpi p b{font-size:46px}.ag-export .ag-kpi p em{font-size:26px}.ag-export .ag-kpi span{font-size:17px}
+.ag-export .ag-body{grid-template-columns:minmax(0,4fr) minmax(0,9fr);flex:1}
+.ag-export .ag-box{display:flex;flex-direction:column}.ag-export .ag-box h3,.ag-export .ag-points h3{font-size:21px}
+.ag-export .ag-bar{flex:1;margin:0;grid-template-columns:110px minmax(0,1fr)}.ag-export .ag-age{font-size:20px}.ag-export .ag-bar p{font-size:15px}.ag-export .ag-track{height:22px}
+.ag-export .ag-scroll{flex:1;overflow:visible}.ag-export .ag-table{font-size:17px;height:100%}
+.ag-export .ag-table th,.ag-export .ag-table td{padding:1px 7px}
+.ag-export .ag-table td b,.ag-export .ag-table td i{display:inline}.ag-export .ag-table td i{margin-left:5px;font-size:13px}
+.ag-export .ag-legend{font-size:14px}
+.ag-export .ag-points{margin-top:10px;display:flex;gap:18px;align-items:center}.ag-export .ag-points h3{margin:0;white-space:nowrap}.ag-export .ag-points ol{flex:1;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 24px}.ag-export .ag-points li{font-size:17px}
+.ag-export .ag-foot{font-size:16px;margin-top:6px}

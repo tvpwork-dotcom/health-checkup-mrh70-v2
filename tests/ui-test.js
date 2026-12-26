@@ -159,6 +159,27 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     if (process.env.SHOTS && ext === '.png') await file.saveAs(path.join(process.env.SHOTS, 'infographic.png'));
   }
   console.log('ok อินโฟกราฟิกอยู่บนสุด ยอดตรงกับ JSON บันทึกรูปและ Excel ได้');
+  await page.evaluate(() => { location.hash = 'overview/age'; render(); });
+  const ageSum = (i) => ms.reduce((s, u) => s + u.age[i] - u.age_c[i], 0).toLocaleString('en-US');
+  const foot = await page.locator('.ag-table tfoot tr:first-child td').allInnerTexts();
+  assert.deepEqual(foot.slice(0, 9), [0, 1, 2, 3, 4, 5, 6].map(ageSum).concat([active.toLocaleString('en-US'), '12,853']));
+  assert.equal(await page.locator('.ag-kpi.k1 b').innerText(), active.toLocaleString('en-US'));
+  assert.equal(await page.locator('.ag-table tbody tr').count(), msAll.length);
+  assert.match(await page.locator('.ag-table tbody tr').last().innerText(), /N\/A/);
+  assert.equal(await page.locator('.ag-points li').count(), 4);
+  assert.equal(await page.locator('#content .tp-png').count(), 0);
+  for (const [sel, ext] of [['.ag-png', '.png'], ['.ag-xlsx', '.xlsx']]) {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click(sel)]);
+    assert.ok(file.suggestedFilename().endsWith(ext), file.suggestedFilename());
+    if (ext === '.png') {
+      const png = fs.readFileSync(await file.path());
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [3840, 2160]);
+      if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, 'age-export.png'), png);
+    }
+  }
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'age-page.png'), fullPage: true });
+  console.log('ok ภาพรวมกลุ่มอายุ ยอดตรงกับ JSON บันทึกรูป 16:9 และ Excel ได้');
+  await page.evaluate(() => { location.hash = 'overview/summary'; render(); });
   const first = () => page.locator('.kpi-value').first().innerText();
   assert.equal(await first(), active.toLocaleString('th-TH'));
   const kpi = await page.locator('.kpi-value').allInnerTexts();
