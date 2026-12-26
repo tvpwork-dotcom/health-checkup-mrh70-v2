@@ -144,7 +144,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.deepEqual(await page.locator('.ig-age p b').allInnerTexts(), [0, 1, 2, 3, 4, 5, 6].map((i) => sumOf((u) => u.age[i] - u.age_c[i])));
   assert.equal(await page.locator('.ig-table tbody tr').count(), msAll.length);
   assert.deepEqual((await page.locator('.ig-table tfoot td').allInnerTexts()).slice(-2), ['12,853', (Math.round(active / 12853 * 10000) / 100).toLocaleString('th-TH') + '%']);
-  assert.match(await page.locator('#igShot .ig-refs').innerText(), /อ้างอิง[\s\S]*Doctor Assist[\s\S]*Person HDC\. สสจ\.มส\. พ\.ย\.2569/);
+  assert.match(await page.locator('#igShot .ig-foot').innerText(), /^แหล่งข้อมูลผลงาน: Doctor Assist[^\n]*\nแหล่งข้อมูลประชากรเป้าหมาย: Person HDC\. สสจ\.มส\. พ\.ย\.2569\n[\s\S]*พัฒนาโดย/);
   for (const [sel, ext] of [['.ig-png', '.png'], ['.ig-xlsx', '.xlsx']]) {
     const [file] = await Promise.all([page.waitForEvent('download'), page.click(sel)]);
     assert.ok(file.suggestedFilename().endsWith(ext), file.suggestedFilename());
