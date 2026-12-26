@@ -43,7 +43,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   const { page } = await open(false, 1440);
   const ds = JSON.parse(fixture), ms = ds.units.filter((u) => u.district === 'แม่สะเรียง' && u.in_source);
   const active = ms.reduce((s, u) => s + u.total - u.cancelled, 0);
-  assert.equal(await page.locator('#cats a[href^="#"]').nth(1).getAttribute('href'), '#overview/summary');
+  assert.equal(await page.locator('#cats a[href^="#"]').first().getAttribute('href'), '#overview/summary');
   assert.equal(await page.locator('.ig-cum .ig-num b').innerText(), active.toLocaleString('en-US'));
   const stamp = await page.evaluate(() => partialText({ partial_date: '2026-12-24', fetched_at: '2026-12-24T13:56:00Z' }));
   assert.equal(stamp, '24 ธันวาคม 2569 ณ เวลา 20:56 น.');
@@ -171,7 +171,9 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   console.log('ok ตัวกรองวันที่และส่งออก Excel');
   assert.equal(await page.locator('#cats a.ext').getAttribute('href'), 'https://person-hdc-mhs1.datamindsets.net/');
   assert.equal(await page.locator('#cats a.ext').count(), 1);
-  await page.locator('#cats a.home').click();
+  assert.equal(await page.locator('#cats .home').count(), 0);
+  assert.equal((await page.locator('.toolbar > :first-child').innerText()).trim(), 'หน้าหลัก');
+  await page.locator('.toolbar .home').click();
   await page.waitForFunction(() => document.querySelector('.ig-cum') && !location.hash);
   assert.equal(await page.locator('.ig-cum .ig-num b').innerText(), active.toLocaleString('en-US'));
   console.log('ok เมนูหน้าหลักกลับหน้าแรกและคืนช่วงวันที่');
@@ -417,7 +419,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     await all.page.waitForSelector('#content .state-box');
     assert.match(await all.page.locator('#content').innerText(), /ยังไม่มีแท็บที่เปิดให้ดู/);
     assert.equal(await all.page.locator('#cats a[href="#none/none"]').count(), 0);
-    assert.equal(await all.page.locator('#cats a.home').count(), 1);
+    assert.equal(await all.page.locator('.toolbar .home').count(), 1);
     assert.deepEqual(all.errors, []);
     console.log('ok ปิดทีละแท็บ: ซ่อนเมนู กันลิงก์ตรง และปิดครบทุกแท็บ');
   }

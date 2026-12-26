@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.22.0'
+  version: '1.23.0'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -657,6 +657,24 @@ var TABS = [
   { id: 'covtrend', title: 'แนวโน้มความครอบคลุม', sub: 'กราฟ', icon: 'fa-arrow-trend-up', pages: periodPages(true, true) }
 ];
 
+/* ปุ่มหน้าหลักอยู่แถวปุ่มด้านบน หน้าปุ่มระบบผู้ดูแล */
+(function () {
+  var bar = document.querySelector('.toolbar');
+  if (!bar) return;
+  var home = document.createElement('button');
+  home.type = 'button'; home.className = 'btn btn-soft home';
+  home.innerHTML = '<i class="fa-solid fa-house"></i> หน้าหลัก';
+  home.onclick = function () {
+    // กลับหน้าแรกพร้อมคืนตัวกรองและช่วงวันที่
+    F = { status: 'active', unit: '', utype: '', gender: '', age: -1, ttype: '13', district: '' };
+    SEL = { grain: '', week: '', month: '', quarter: '', half: '' };
+    PICK.from = PICK.to = null;
+    if (location.hash) location.hash = ''; else render();
+    window.scrollTo(0, 0);
+  };
+  bar.insertBefore(home, bar.firstChild);
+})();
+
 /* เมนูลิงก์ภายนอก: เติมท้ายแถวเมนูหลักทุกครั้งที่โครงกลางวาดเมนูใหม่ (ไม่แก้โครงกลาง) */
 var LINKS = [{ id: 'population', title: 'Dashboard ข้อมูลประชากร', sub: 'เปิดในแท็บใหม่', icon: 'fa-people-group', url: 'https://person-hdc-mhs1.datamindsets.net/' }];
 (function () {
@@ -673,22 +691,9 @@ var LINKS = [{ id: 'population', title: 'Dashboard ข้อมูลประ�
   var subs = document.getElementById('subs');
   new MutationObserver(function () { mark(subs); }).observe(subs, { childList: true });
   new MutationObserver(function () {
-    if (cats.querySelector('.home')) return; // ดูปุ่มหน้าหลัก เพราะลิงก์ภายนอกอาจถูกปิด
+    if (cats.querySelector('.ext')) return; // เติมลิงก์ภายนอกแล้ว
     if (cats.querySelector('a[href="#none/none"]')) cats.innerHTML = '';
     mark(cats);
-    var home = document.createElement('a');
-    home.className = 'cat-btn home'; home.href = '#';
-    home.innerHTML = '<i class="fa-solid fa-house"></i><span><b>หน้าหลัก</b><small>กลับหน้าแรก</small></span>';
-    home.onclick = function (e) {
-      e.preventDefault();
-      // กลับหน้าแรกพร้อมคืนตัวกรองและช่วงวันที่
-      F = { status: 'active', unit: '', utype: '', gender: '', age: -1, ttype: '13', district: '' };
-      SEL = { grain: '', week: '', month: '', quarter: '', half: '' };
-      PICK.from = PICK.to = null;
-      if (location.hash) location.hash = ''; else render();
-      window.scrollTo(0, 0);
-    };
-    cats.insertBefore(home, cats.firstChild);
     LINKS.filter(function (l) { return !TABSTATE.has(l.id); }).forEach(function (l) {
       var a = document.createElement('a');
       a.className = 'cat-btn ext'; a.href = l.url; if (closedTo(TABSTATE.preview, l.id)) a.title = 'ปิดอยู่สำหรับคนทั่วไป'; a.target = '_blank'; a.rel = 'noopener';
