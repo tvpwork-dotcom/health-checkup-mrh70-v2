@@ -6,8 +6,27 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.20.0'
+  version: '1.21.0'
 };
+/* เงื่อนไขมุมขวาบน และบรรทัดแหล่งข้อมูลที่ติดไปกับไฟล์ส่งออกทุกชนิด (ข้อความชุดเดียวกัน) */
+var SRC_PERF = 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข';
+var SRC_PERSON = 'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569';
+window.EXPORT_SOURCES = [SRC_PERF, SRC_PERSON];
+var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator', SRC_PERF, SRC_PERSON];
+(function () { // โครงกลางห้ามแก้ จึงเติมกล่องใต้กล่องเวอร์ชันจากที่นี่
+  var meta = document.getElementById('meta');
+  if (!meta) return;
+  var side = document.createElement('div'), box = document.createElement('div'), css = document.createElement('style');
+  css.textContent = '.header-side{display:flex;flex-direction:column;gap:6px;flex:0 1 480px}.metabox.condbox{line-height:1.45;font-size:.74rem;padding:6px 14px}.condbox strong{color:var(--text-dark)}.condbox ul{margin:2px 0 0;padding-left:16px}@media(max-width:760px){.header-side{flex:none;width:100%}}';
+  side.className = 'header-side';
+  box.className = 'metabox condbox';
+  box.setAttribute('aria-label', 'เงื่อนไข');
+  box.innerHTML = '<strong>เงื่อนไข</strong><ul>' + CONDITIONS.map(function (c) { return '<li>' + c + '</li>'; }).join('') + '</ul>';
+  document.head.appendChild(css);
+  meta.parentNode.insertBefore(side, meta);
+  side.appendChild(meta);
+  side.appendChild(box);
+})();
 var DATE_FILTER = true;
 var BASE = 'แม่สะเรียง';
 var F = { status: 'active', unit: '', utype: '', gender: '', age: -1, ttype: '13', district: '' };
@@ -277,7 +296,7 @@ function infoCard(el, data) {
     sex: { male: t.male, female: t.female, other: t.other },
     ages: ages,
     table: { title: 'ข้อมูลแยกตามสถานบริการ', columns: columns, rows: rows.map(function (r) { return { name: r.u.name, hospital: r.u.type === 'โรงพยาบาล', cells: shown(r.x) }; }), total: shown(t) },
-    refs: ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. พ.ย.2569'],
+    refs: window.EXPORT_SOURCES,
     foot: ['ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) สะสม ' + span + ' · ' + GOAL + ' ของประชากร Type 1 + 3 · N/A = ไม่มีข้อมูลในต้นทาง', SITE.credit]
   }));
   tools.querySelector('.ig-png').onclick = function () { window.HCInfographic.savePng('igShot', 'summary-maesariang-' + ds.dates[last] + '.png'); };

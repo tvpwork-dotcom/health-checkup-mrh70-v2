@@ -95,7 +95,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     assert.match(want, /^อัปเดตล่าสุด \d{1,2} (ธันวาคม|มกราคม) 25\d\d \d\d:\d\d น\.$/);
     const sheets = await ex.evaluate(() => { const got = []; const real = XLSX.writeFile; XLSX.writeFile = (wb) => got.push(XLSX.utils.sheet_to_csv(wb.Sheets.data)); document.querySelectorAll('#content button').forEach((b) => { if (/Excel/.test(b.textContent)) b.click(); }); XLSX.writeFile = real; return got; });
     assert.ok(sheets.length > 1);
-    const src = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. พ.ย.2569'];
+    const src = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569'];
     sheets.forEach((csv) => [want, ...src].forEach((s) => assert.equal(csv.split(s).length, 2, 'Excel ต้องมีเวลาอัปเดตและแหล่งข้อมูลอย่างละครั้ง')));
     await ex.evaluate(() => { location.hash = 'monitor/month'; render(); });
     const [file] = await Promise.all([ex.waitForEvent('download'), ex.locator('.heat-tools button', { hasText: 'CSV' }).click()]);
@@ -144,7 +144,10 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.deepEqual(await page.locator('.ig-age p b').allInnerTexts(), [0, 1, 2, 3, 4, 5, 6].map((i) => sumOf((u) => u.age[i] - u.age_c[i])));
   assert.equal(await page.locator('.ig-table tbody tr').count(), msAll.length);
   assert.deepEqual((await page.locator('.ig-table tfoot td').allInnerTexts()).slice(-2), ['12,853', (Math.round(active / 12853 * 10000) / 100).toLocaleString('th-TH') + '%']);
-  assert.match(await page.locator('#igShot .ig-foot').innerText(), /^แหล่งข้อมูลผลงาน: Doctor Assist[^\n]*\nแหล่งข้อมูลประชากรเป้าหมาย: Person HDC\. สสจ\.มส\. พ\.ย\.2569\n[\s\S]*พัฒนาโดย/);
+  assert.equal(await page.locator('.condbox li').count(), 4);
+  assert.match(await page.locator('.condbox').innerText(), /11\.30 น\.[\s\S]*2FA[\s\S]*Doctor Assist[\s\S]*Nation = 099[\s\S]*พฤศจิกายน 2569/);
+  if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'header.png') });
+  assert.match(await page.locator('#igShot .ig-foot').innerText(), /^แหล่งข้อมูลผลงาน: Doctor Assist[^\n]*\nแหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569\n[\s\S]*พัฒนาโดย/);
   for (const [sel, ext] of [['.ig-png', '.png'], ['.ig-xlsx', '.xlsx']]) {
     const [file] = await Promise.all([page.waitForEvent('download'), page.click(sel)]);
     assert.ok(file.suggestedFilename().endsWith(ext), file.suggestedFilename());
