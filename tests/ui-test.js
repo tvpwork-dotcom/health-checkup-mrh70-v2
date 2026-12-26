@@ -95,7 +95,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     assert.match(want, /^อัปเดตล่าสุด ณ วัน\S+ที่ \d{1,2} (ธันวาคม|มกราคม) 25\d\d เวลา \d\d:\d\d น\.$/);
     const sheets = await ex.evaluate(() => { const got = []; const real = XLSX.writeFile; XLSX.writeFile = (wb) => got.push(XLSX.utils.sheet_to_csv(wb.Sheets.data)); document.querySelectorAll('#content button').forEach((b) => { if (/Excel/.test(b.textContent)) b.click(); }); XLSX.writeFile = real; return got; });
     assert.ok(sheets.length > 1);
-    const src = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
+    const src = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูล เป้าหมาย Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
     sheets.forEach((csv) => assert.match(csv, /^ยอดลงทะเบียนจริง \(หักยกเลิกแล้ว\),*\nแหล่งข้อมูลผลงาน:/, 'บรรทัดหัวอยู่แถวบน'));
     const person = src.find((s) => s.includes('Person:'));
     const others = src.filter((s) => s !== person);
@@ -158,7 +158,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.equal(await page.locator('#igShot .ig-foot').isVisible(), false);
   assert.match(await page.locator('#igShot .ig-date').innerText(), /^อัปเดตล่าสุด ณ วัน/);
   assert.equal(await page.locator('#source').innerText(), 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข');
-  assert.deepEqual((await page.locator('#footer').innerText()).trim().split(/\n+/), ['แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง']);
+  assert.deepEqual((await page.locator('#footer').innerText()).trim().split(/\n+/), ['แหล่งข้อมูล เป้าหมาย Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง']);
   for (const [sel, ext] of [['.ig-png', '.png'], ['.ig-xlsx', '.xlsx']]) {
     const [file] = await Promise.all([page.waitForEvent('download'), page.click(sel)]);
     assert.ok(file.suggestedFilename().endsWith(ext), file.suggestedFilename());
@@ -186,7 +186,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     await TablePNG.saveChart(card.querySelector('canvas'), 'x');
     window.html2canvas = real; return seen;
   });
-  assert.equal(covSheet.split('แหล่งข้อมูล Person: HDC').length, 2);
+  assert.equal(covSheet.split('แหล่งข้อมูล เป้าหมาย Person: HDC').length, 2);
   await page.evaluate(() => { location.hash = 'perf/calendar'; render(); });
   await page.waitForFunction(() => !document.querySelector('#footer').innerText.includes('Person'));
   assert.doesNotMatch(await page.locator('.condbox').innerText(), /Person/);
