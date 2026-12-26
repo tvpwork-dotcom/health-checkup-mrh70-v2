@@ -163,6 +163,15 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     const bars = await page.locator('#content .card', { has: page.locator('h3', { hasText: title }) }).locator('canvas').evaluate((c) => Chart.getChart(c).data.datasets[0].data);
     assert.deepEqual(bars.map((v) => v ?? -1), bars.map((v) => v ?? -1).sort((a, b) => b - a), title + ' เรียงจากมากไปน้อย');
   }
+  // หัวรูปกราฟไม่มี "ฐานประชากร" ซ้ำกับบรรทัดอ้างอิงท้ายรูป
+  const sheetText = await page.evaluate(async () => {
+    let seen = ''; const real = window.html2canvas;
+    window.html2canvas = (el, o) => { seen = el.innerText; return real(el, o); };
+    await TablePNG.saveChart(document.querySelector('#content .card canvas'), 'x');
+    window.html2canvas = real; return seen;
+  });
+  assert.doesNotMatch(sheetText, /ฐานประชากร/);
+  assert.equal(sheetText.split('แหล่งข้อมูล Person: HDC').length, 2);
   await page.evaluate(() => { location.hash = 'overview/age'; render(); });
   const ageSum = (i) => ms.reduce((s, u) => s + u.age[i] - u.age_c[i], 0).toLocaleString('en-US');
   const foot = await page.locator('.ag-table tfoot tr:first-child td').allInnerTexts();

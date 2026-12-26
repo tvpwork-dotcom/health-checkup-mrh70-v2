@@ -60,7 +60,8 @@
     var picked = all(content, '.filterbar select').map(function (s) {
       var opt = s.options[s.selectedIndex], label = s.closest('label') || s.parentNode;
       var name = text(label.querySelector('.flabel,span,b')), value = opt ? text(opt) : '';
-      return value && !/^(ทุก|ทั้ง|อัตโนมัติ)/.test(value) ? (name ? name + ': ' : '') + value : '';
+      // ฐานประชากรค่าปกติไม่ต้องขึ้นหัวรูป ท้ายรูปอ้างอิง Person: HDC (Type 1, 3) ข้อความเดียวอยู่แล้ว
+      return value && !/^(ทุก|ทั้ง|อัตโนมัติ)/.test(value) && value !== 'Type 1 + 3' ? (name ? name + ': ' : '') + value : '';
     }).filter(Boolean);
     var subs = card ? all(card, '.card-sub') : [];
     var site = window.SITE || {};
