@@ -6,13 +6,18 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.21.0'
+  version: '1.22.0'
 };
-/* เงื่อนไขมุมขวาบน และบรรทัดแหล่งข้อมูลที่ติดไปกับไฟล์ส่งออกทุกชนิด (ข้อความชุดเดียวกัน) */
-var SRC_PERF = 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข';
-var SRC_PERSON = 'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569';
-window.EXPORT_SOURCES = [SRC_PERF, SRC_PERSON];
-var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator', SRC_PERF, SRC_PERSON];
+/* เงื่อนไขมุมขวาบน */
+var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
+  'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569'];
+/* ส่วนท้ายชุดเดียวกันทุกที่: ท้ายหน้าเว็บ รูปที่บันทึก Excel CSV และคัดลอก */
+window.EXPORT_SOURCES = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)',
+  'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
+document.addEventListener('DOMContentLoaded', function () { // โครงกลางเขียนท้ายหน้าเอง จึงเขียนทับหลังโหลดครบ
+  var foot = document.getElementById('footer');
+  if (foot) foot.innerHTML = window.EXPORT_SOURCES.map(function (s) { return '<div>' + s + '</div>'; }).join('');
+});
 (function () { // โครงกลางห้ามแก้ จึงเติมกล่องใต้กล่องเวอร์ชันจากที่นี่
   var meta = document.getElementById('meta');
   if (!meta) return;
@@ -297,7 +302,7 @@ function infoCard(el, data) {
     ages: ages,
     table: { title: 'ข้อมูลแยกตามสถานบริการ', columns: columns, rows: rows.map(function (r) { return { name: r.u.name, hospital: r.u.type === 'โรงพยาบาล', cells: shown(r.x) }; }), total: shown(t) },
     refs: window.EXPORT_SOURCES,
-    foot: ['ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) สะสม ' + span + ' · ' + GOAL + ' ของประชากร Type 1 + 3 · N/A = ไม่มีข้อมูลในต้นทาง', SITE.credit]
+    foot: []
   }));
   tools.querySelector('.ig-png').onclick = function () { window.HCInfographic.savePng('igShot', 'summary-maesariang-' + ds.dates[last] + '.png'); };
   tools.querySelector('.ig-xlsx').onclick = function () {
