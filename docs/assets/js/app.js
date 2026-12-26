@@ -6,23 +6,24 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.23.0'
+  version: '1.24.0'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
   'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569'];
-/* ส่วนท้ายชุดเดียวกันทุกที่: ท้ายหน้าเว็บ รูปที่บันทึก Excel CSV และคัดลอก */
+/* บรรทัดอ้างอิง: รูปตาราง/กราฟ Excel CSV และคัดลอก ใช้ครบ 4 บรรทัด
+ * อินโฟกราฟิกยกสองบรรทัดแรกไปไว้ที่หัว และท้ายหน้าเว็บเหลือสองบรรทัดหลัง จะได้ไม่ซ้ำกัน */
 window.EXPORT_SOURCES = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)',
   'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
 document.addEventListener('DOMContentLoaded', function () { // โครงกลางเขียนท้ายหน้าเอง จึงเขียนทับหลังโหลดครบ
   var foot = document.getElementById('footer');
-  if (foot) foot.innerHTML = window.EXPORT_SOURCES.map(function (s) { return '<div>' + s + '</div>'; }).join('');
+  if (foot) foot.innerHTML = window.EXPORT_SOURCES.slice(2).map(function (s) { return '<div>' + s + '</div>'; }).join('');
 });
 (function () { // โครงกลางห้ามแก้ จึงเติมกล่องใต้กล่องเวอร์ชันจากที่นี่
   var meta = document.getElementById('meta');
   if (!meta) return;
   var side = document.createElement('div'), box = document.createElement('div'), css = document.createElement('style');
-  css.textContent = '.header-side{display:flex;flex-direction:column;gap:6px;flex:0 1 480px}.metabox.condbox{line-height:1.45;font-size:.74rem;padding:6px 14px}.condbox strong{color:var(--text-dark)}.condbox ul{margin:2px 0 0;padding-left:16px}@media(max-width:760px){.header-side{flex:none;width:100%}}';
+  css.textContent = '.header-side{display:flex;flex-direction:column;gap:6px;flex:0 1 480px}.metabox.condbox{line-height:1.45;font-size:.74rem;padding:6px 14px}.condbox strong{color:var(--text-dark)}.condbox ul{margin:2px 0 0;padding-left:16px}#igShot:not(.ig-export) .ig-foot{display:none}@media(max-width:760px){.header-side{flex:none;width:100%}}';
   side.className = 'header-side';
   box.className = 'metabox condbox';
   box.setAttribute('aria-label', 'เงื่อนไข');
@@ -301,7 +302,8 @@ function infoCard(el, data) {
     sex: { male: t.male, female: t.female, other: t.other },
     ages: ages,
     table: { title: 'ข้อมูลแยกตามสถานบริการ', columns: columns, rows: rows.map(function (r) { return { name: r.u.name, hospital: r.u.type === 'โรงพยาบาล', cells: shown(r.x) }; }), total: shown(t) },
-    refs: window.EXPORT_SOURCES,
+    lead: [window.EXPORT_SOURCES[1], window.EXPORT_SOURCES[0]], // ขึ้นหัวรายงานแล้ว ท้ายรูปจึงเหลือเฉพาะบรรทัดที่ไม่ซ้ำ
+    refs: window.EXPORT_SOURCES.slice(2),
     foot: []
   }));
   tools.querySelector('.ig-png').onclick = function () { window.HCInfographic.savePng('igShot', 'summary-maesariang-' + ds.dates[last] + '.png'); };

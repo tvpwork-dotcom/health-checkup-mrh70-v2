@@ -147,7 +147,9 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.equal(await page.locator('.condbox li').count(), 4);
   assert.match(await page.locator('.condbox').innerText(), /11\.30 น\.[\s\S]*2FA[\s\S]*Doctor Assist[\s\S]*Nation = 099[\s\S]*พฤศจิกายน 2569/);
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'header.png') });
-  for (const sel of ['#igShot .ig-foot', '#footer']) assert.deepEqual((await page.locator(sel).innerText()).trim().split(/\n+/), ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'], sel);
+  assert.deepEqual((await page.locator('#igShot .ig-lead').innerText()).split('\n'), ['ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข']);
+  assert.equal(await page.locator('#igShot .ig-foot').isVisible(), false);
+  assert.deepEqual((await page.locator('#footer').innerText()).trim().split(/\n+/), ['แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง']);
   for (const [sel, ext] of [['.ig-png', '.png'], ['.ig-xlsx', '.xlsx']]) {
     const [file] = await Promise.all([page.waitForEvent('download'), page.click(sel)]);
     assert.ok(file.suggestedFilename().endsWith(ext), file.suggestedFilename());
