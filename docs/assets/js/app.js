@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.34.0'
+  version: '1.35.0'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -17,17 +17,23 @@ window.EXPORT_SOURCES = ['แหล่งข้อมูลผลงาน: Doct
   'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
 document.addEventListener('DOMContentLoaded', function () { // โครงกลางเขียนท้ายหน้าเอง จึงเขียนทับหลังโหลดครบ
   var foot = document.getElementById('footer');
-  if (foot) foot.innerHTML = window.EXPORT_SOURCES.slice(2).map(function (s) { return '<div>' + s + '</div>'; }).join('');
+  if (foot) foot.innerHTML = window.EXPORT_SOURCES.slice(2).map(function (s) { return '<div' + (/Person:/.test(s) ? ' class="person-src"' : '') + '>' + s + '</div>'; }).join('');
+  // หน้าที่ไม่ได้ใช้ข้อมูลประชากรจาก Person: HDC ซ่อนบรรทัดอ้างอิงนั้น ทั้งท้ายหน้าและกล่องเงื่อนไข
+  var content = document.getElementById('content');
+  if (!content) return;
+  var cite = function () { document.documentElement.classList.toggle('no-person', !/เป้าหมาย|ครอบคลุม|ประชากร/.test(content.textContent)); };
+  new MutationObserver(cite).observe(content, { childList: true, subtree: true });
+  cite();
 });
 (function () { // โครงกลางห้ามแก้ จึงเติมกล่องใต้กล่องเวอร์ชันจากที่นี่
   var meta = document.getElementById('meta');
   if (!meta) return;
   var side = document.createElement('div'), box = document.createElement('div'), css = document.createElement('style');
-  css.textContent = '.header-side{display:flex;flex-direction:column;gap:6px;flex:0 1 480px}.metabox.condbox{line-height:1.45;font-size:.74rem;padding:6px 14px}.condbox strong{color:var(--text-dark)}.condbox ul{margin:2px 0 0;padding-left:16px}#igShot:not(.ig-export) .ig-foot{display:none}@media(max-width:760px){.header-side{flex:none;width:100%}}';
+  css.textContent = '.no-person .person-src{display:none}.header-side{display:flex;flex-direction:column;gap:6px;flex:0 1 480px}.metabox.condbox{line-height:1.45;font-size:.74rem;padding:6px 14px}.condbox strong{color:var(--text-dark)}.condbox ul{margin:2px 0 0;padding-left:16px}#igShot:not(.ig-export) .ig-foot{display:none}@media(max-width:760px){.header-side{flex:none;width:100%}}';
   side.className = 'header-side';
   box.className = 'metabox condbox';
   box.setAttribute('aria-label', 'เงื่อนไข');
-  box.innerHTML = '<strong>เงื่อนไข</strong><ul>' + CONDITIONS.map(function (c) { return '<li>' + c + '</li>'; }).join('') + '</ul>';
+  box.innerHTML = '<strong>เงื่อนไข</strong><ul>' + CONDITIONS.map(function (c) { return '<li' + (/Person:/.test(c) ? ' class="person-src"' : '') + '>' + c + '</li>'; }).join('') + '</ul>';
   document.head.appendChild(css);
   meta.parentNode.insertBefore(side, meta);
   side.appendChild(meta);
@@ -612,10 +618,10 @@ function calendar(g, data, days, o) {
   [['Excel', function () { xlsx(aoa.map(function (r) { return r.map(function (v) { return v === null ? 'N/A' : HCCore.safeCell(v); }); }), o.name); }],
     ['CSV', function () {
       var a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob(['\ufeff' + csvText(TablePNG.withStamp(aoa), ',')], { type: 'text/csv' }));
+      a.href = URL.createObjectURL(new Blob(['\ufeff' + csvText(TablePNG.withStamp(aoa, o.name), ',')], { type: 'text/csv' }));
       a.download = o.name + '.csv'; a.click(); URL.revokeObjectURL(a.href);
     }],
-    ['คัดลอก', function (b) { navigator.clipboard.writeText(csvText(TablePNG.withStamp(aoa), '\t')).then(function () { b.textContent = 'คัดลอกแล้ว'; }); }]
+    ['คัดลอก', function (b) { navigator.clipboard.writeText(csvText(TablePNG.withStamp(aoa, o.name), '\t')).then(function () { b.textContent = 'คัดลอกแล้ว'; }); }]
   ].forEach(function (x) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'btn ' + (x[0] === 'Excel' ? 'btn-xlsx' : 'btn-soft'); b.textContent = x[0];

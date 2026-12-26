@@ -97,12 +97,18 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     assert.ok(sheets.length > 1);
     const src = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
     sheets.forEach((csv) => assert.match(csv, /^ยอดลงทะเบียนจริง \(หักยกเลิกแล้ว\),*\nแหล่งข้อมูลผลงาน:/, 'บรรทัดหัวอยู่แถวบน'));
-    sheets.forEach((csv) => [want, ...src].forEach((s) => assert.equal(csv.split(s).length, 2, 'Excel ต้องมีเวลาอัปเดตและแหล่งข้อมูลอย่างละครั้ง')));
+    const person = src.find((s) => s.includes('Person:'));
+    const others = src.filter((s) => s !== person);
+    sheets.forEach((csv) => [want, ...others].forEach((s) => assert.equal(csv.split(s).length, 2, 'Excel ต้องมีเวลาอัปเดตและแหล่งข้อมูลอย่างละครั้ง')));
+    // บรรทัด Person มีเฉพาะชีตที่มีเป้าหมาย/ความครอบคลุม/ประชากร
+    sheets.forEach((csv) => assert.equal(csv.split(person).length - 1, /เป้าหมาย|ครอบคลุม|ประชากร|ร้อยละ/.test(csv.split(person).join('')) ? 1 : 0, csv.slice(0, 400)));
+    assert.ok(sheets.some((c) => c.includes(person)) && sheets.some((c) => !c.includes(person)));
     await ex.evaluate(() => { location.hash = 'monitor/month'; render(); });
     const [file] = await Promise.all([ex.waitForEvent('download'), ex.locator('.heat-tools button', { hasText: 'CSV' }).click()]);
     assert.ok(fs.readFileSync(await file.path(), 'utf8').includes(want), 'CSV');
     const copied = await ex.evaluate(async () => { let t = ''; Object.defineProperty(navigator, 'clipboard', { value: { writeText: (v) => { t = v; return Promise.resolve(); } }, configurable: true }); [...document.querySelectorAll('.heat-tools button')].find((b) => b.textContent === 'คัดลอก').click(); return t; });
-    assert.ok([want, ...src].every((s) => copied.includes(s)), 'คัดลอก');
+    assert.ok([want, ...others].every((s) => copied.includes(s)), 'คัดลอก');
+    assert.ok(!copied.includes(person), 'ปฏิทินยอดลงทะเบียนไม่อ้าง Person');
     await ex.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
     assert.deepEqual(await ex.locator('.tp-print div').allTextContents(), [want, ...src]);
     console.log('ok ทุกการส่งออกมีเวลาอัปเดตล่าสุด');
@@ -172,7 +178,20 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   });
   assert.doesNotMatch(sheetText, /ฐานประชากร|สถานะ: ลงทะเบียนจริง|ลงทะเบียนจริง \(คน\)|ข้อมูลวันที่/);
   assert.equal(sheetText.split('ลงทะเบียนจริง').length, 2, 'คำว่าลงทะเบียนจริงในรูปมีครั้งเดียว');
-  assert.equal(sheetText.split('แหล่งข้อมูล Person: HDC').length, 2);
+  assert.doesNotMatch(sheetText, /Person: HDC|เป้าหมาย/, 'กราฟที่มีแต่ยอด ไม่อ้าง Person: HDC');
+  const covSheet = await page.evaluate(async () => {
+    let seen = ''; const real = window.html2canvas;
+    window.html2canvas = (el, o) => { seen = el.innerText; return real(el, o); };
+    const card = [...document.querySelectorAll('#content .card')].find((c) => c.querySelector('h3')?.textContent.includes('ความครอบคลุมรายหน่วย'));
+    await TablePNG.saveChart(card.querySelector('canvas'), 'x');
+    window.html2canvas = real; return seen;
+  });
+  assert.equal(covSheet.split('แหล่งข้อมูล Person: HDC').length, 2);
+  await page.evaluate(() => { location.hash = 'perf/calendar'; render(); });
+  await page.waitForFunction(() => !document.querySelector('#footer').innerText.includes('Person'));
+  assert.doesNotMatch(await page.locator('.condbox').innerText(), /Person/);
+  assert.doesNotMatch(await page.evaluate(() => JSON.stringify(TablePNG.withStamp([['หน่วยบริการ', 'รวมจริง']], 'calendar-x'))), /Person/);
+  assert.match(await page.evaluate(() => JSON.stringify(TablePNG.withStamp([['หน่วยบริการ']], 'coverage-week-calendar'))), /Person/);
   await page.evaluate(() => { location.hash = 'overview/age'; render(); });
   const ageSum = (i) => ms.reduce((s, u) => s + u.age[i] - u.age_c[i], 0).toLocaleString('en-US');
   const foot = await page.locator('.ag-table tfoot tr:first-child td').allInnerTexts();

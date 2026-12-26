@@ -28,10 +28,13 @@
     'แหล่งข้อมูล Person: HDC · Type 1, 3 · Nation = 099 · ตัดข้อมูลคนตายออก · ข้อมูล ณ พฤศจิกายน 2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
   /* บรรทัดที่อยู่หัวรูป (เปลี่ยนได้ด้วย window.EXPORT_LEAD) ท้ายรูปจึงไม่พิมพ์ซ้ำ Excel/CSV/คัดลอกวางไว้แถวบนของไฟล์ */
   function lead() { return window.EXPORT_LEAD || SOURCES.slice(0, 2).reverse(); }
-  function footLines() { return sources().filter(function (s) { return lead().indexOf(s) < 0; }); }
+  /* บรรทัด Person: HDC มีเฉพาะส่วนที่ใช้ข้อมูลประชากร (ประชากร เป้าหมาย ความครอบคลุม) ส่วนที่มีแต่ยอดลงทะเบียนไม่พิมพ์ */
+  var PERSON = /เป้าหมาย|ครอบคลุม|ประชากร|ร้อยละ|coverage|target/;
+  function cited(list, about) { return about === undefined || PERSON.test(about) ? list : list.filter(function (s) { return !/Person:/.test(s); }); }
+  function footLines(about) { return cited(sources().filter(function (s) { return lead().indexOf(s) < 0; }), about); }
   function sources() { return window.EXPORT_SOURCES || SOURCES; }
   function rowsOf(list) { return list.map(function (s) { return [s]; }); }
-  function withStamp(aoa) { return rowsOf(lead()).concat([[]], aoa, [[], [stamp()]], rowsOf(footLines())); }
+  function withStamp(aoa, name) { return rowsOf(lead()).concat([[]], aoa, [[], [stamp()]], rowsOf(footLines(JSON.stringify(aoa) + ' ' + (name || '')))); }
 
   var CSS = '.tp-print{display:none}@media print{.tp-print{display:block;text-align:right;font-weight:700;margin:0 0 8px}}' +
     '.tp-sheet table th,.tp-sheet table td{position:static!important}' +
@@ -70,12 +73,18 @@
     }).filter(Boolean);
     var subs = card ? all(card, '.card-sub') : [];
     var site = window.SITE || {};
+    var chart = window.Chart && table.tagName === 'CANVAS' && window.Chart.getChart(table);
+    var about = [text(card && card.querySelector('h3'))].concat(subs.map(text), chart
+      ? [String(chart.data.labels), chart.data.datasets.map(function (d) { return d.label; }).join(' ')] : [table.textContent]).join(' ');
+    var notes = fresh(subs.map(function (s) { return text(s).replace(/ · กด.*$/, ''); }).concat(all(content, '.note > div').map(text)));
+    if (!PERSON.test(about)) notes = notes.map(function (s) { return s.replace(/ \(เป้าหมาย [^)]*\)/, ''); }); // ส่วนที่มีแต่ยอด ไม่อ้างเป้าหมาย
     return {
+      about: about,
       title: text(card && card.querySelector('h3')) || document.title,
       site: site.title || document.title,
       info: [text(content.querySelector('.range-note'))].concat(picked).filter(Boolean).join(' · '),
       legend: card && table.classList.contains('heat') ? card.querySelector('.heat-legend') : null,
-      notes: fresh(subs.map(function (s) { return text(s).replace(/ · กด.*$/, ''); }).concat(all(content, '.note > div').map(text)))
+      notes: notes
     };
   }
 
@@ -102,7 +111,7 @@
     }
     body.appendChild(cols); el.appendChild(body);
     var foot = make('div', 'tp-foot');
-    footLines().forEach(function (f) { foot.appendChild(make('div', '', f)); });
+    footLines(info.about).forEach(function (f) { foot.appendChild(make('div', '', f)); });
     el.appendChild(foot);
     return el;
   }
@@ -182,7 +191,7 @@
     lead().forEach(function (l) { head.appendChild(make('p', 'tp-lead', l)); });
     head.appendChild(make('p', 'tp-stamp', stamp()));
     if (info.notes.length) head.appendChild(make('p', 'tp-note', info.notes.join(' · ')));
-    footLines().forEach(function (f) { foot.appendChild(make('div', '', f)); });
+    footLines(info.about).forEach(function (f) { foot.appendChild(make('div', '', f)); });
     el.appendChild(head); el.appendChild(body); el.appendChild(foot);
     el.style.width = w + 'px';
     document.body.appendChild(el);
@@ -243,13 +252,13 @@
   }
   function start() {
     var plain = window.xlsx; // ฟังก์ชันกลางของแม่แบบ: เติมเวลาอัปเดตท้ายชีตทุกครั้ง
-    if (typeof plain === 'function') window.xlsx = function (aoa, name) { return plain(withStamp(aoa), name); };
+    if (typeof plain === 'function') window.xlsx = function (aoa, name) { return plain(withStamp(aoa, name), name); };
     window.addEventListener('beforeprint', function () {
       var content = document.getElementById('content');
       if (!content) return;
       var line = content.querySelector(':scope > .tp-print') || content.insertBefore(make('div', 'tp-print'), content.firstChild);
       line.textContent = '';
-      [stamp()].concat(sources()).forEach(function (s) { line.appendChild(make('div', '', s)); });
+      [stamp()].concat(cited(sources(), content.textContent)).forEach(function (s) { line.appendChild(make('div', '', s)); });
     });
     var style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
     attach();
