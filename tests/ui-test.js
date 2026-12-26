@@ -96,6 +96,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     const sheets = await ex.evaluate(() => { const got = []; const real = XLSX.writeFile; XLSX.writeFile = (wb) => got.push(XLSX.utils.sheet_to_csv(wb.Sheets.data)); document.querySelectorAll('#content button').forEach((b) => { if (/Excel/.test(b.textContent)) b.click(); }); XLSX.writeFile = real; return got; });
     assert.ok(sheets.length > 1);
     const src = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
+    sheets.forEach((csv) => assert.match(csv, /^ยอดลงทะเบียนจริง \(หักยกเลิกแล้ว\),*\nแหล่งข้อมูลผลงาน:/, 'บรรทัดหัวอยู่แถวบน'));
     sheets.forEach((csv) => [want, ...src].forEach((s) => assert.equal(csv.split(s).length, 2, 'Excel ต้องมีเวลาอัปเดตและแหล่งข้อมูลอย่างละครั้ง')));
     await ex.evaluate(() => { location.hash = 'monitor/month'; render(); });
     const [file] = await Promise.all([ex.waitForEvent('download'), ex.locator('.heat-tools button', { hasText: 'CSV' }).click()]);
@@ -150,6 +151,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.deepEqual((await page.locator('#igShot .ig-lead').innerText()).split('\n'), ['ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข']);
   assert.equal(await page.locator('#igShot .ig-foot').isVisible(), false);
   assert.match(await page.locator('#igShot .ig-date').innerText(), /^อัปเดตล่าสุด ณ วัน/);
+  assert.equal(await page.locator('#source').innerText(), 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข');
   assert.deepEqual((await page.locator('#footer').innerText()).trim().split(/\n+/), ['แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง']);
   for (const [sel, ext] of [['.ig-png', '.png'], ['.ig-xlsx', '.xlsx']]) {
     const [file] = await Promise.all([page.waitForEvent('download'), page.click(sel)]);
