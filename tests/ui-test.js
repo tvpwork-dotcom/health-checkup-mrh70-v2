@@ -166,6 +166,8 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.equal(await page.locator('.ag-kpi.k1 b').innerText(), active.toLocaleString('en-US'));
   assert.equal(await page.locator('.ag-table tbody tr').count(), msAll.length);
   assert.match(await page.locator('.ag-table tbody tr').last().innerText(), /N\/A/);
+  const covs = (await page.locator('.ag-table tbody tr td:last-child').allInnerTexts()).map((t) => t === 'N/A' ? -1 : parseFloat(t));
+  assert.deepEqual(covs, [...covs].sort((a, b) => b - a), 'ตารางเรียงตามความครอบคลุมจากมากไปน้อย');
   assert.equal(await page.locator('.ag-points li').count(), 4);
   assert.equal(await page.locator('#content .tp-png').count(), 0);
   for (const [sel, ext] of [['.ag-png', '.png'], ['.ag-xlsx', '.xlsx']]) {

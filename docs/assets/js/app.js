@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.29.0'
+  version: '1.30.0'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -388,7 +388,7 @@ function ageOverview(el, data) {
   tools.querySelector('.ag-xlsx').onclick = function () {
     var rows = [['หน่วยบริการ', 'กลุ่มอายุ (ปี)', 'ลงทะเบียนจริง (คน)', GOAL + ' (คน)', 'ความครอบคลุม (%)']];
     var push = function (name, age, v, goal) { var c = has(v) && goal > 0 ? pctOf(v, goal) : null; rows.push([HCCore.safeCell(name), age, has(v) ? v : 'N/A', has(goal) ? goal : 'N/A', c === null ? 'N/A' : c]); };
-    m.rows.forEach(function (r) { m.ages.forEach(function (a, i) { push(r.name, a, r.counts && r.counts[i], r.goals[i]); }); push(r.name, 'รวม', r.total, r.goal); });
+    window.MSAge.sortRows(m.rows).forEach(function (r) { m.ages.forEach(function (a, i) { push(r.name, a, r.counts && r.counts[i], r.goals[i]); }); push(r.name, 'รวม', r.total, r.goal); });
     var s = window.MSAge.summary(m);
     m.ages.forEach(function (a, i) { push('รวมทั้งอำเภอ', a, s.counts[i], m.goals[i]); });
     push('รวมทั้งอำเภอ', 'รวม', s.total, m.goal);

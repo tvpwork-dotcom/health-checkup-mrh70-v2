@@ -43,6 +43,10 @@
   }
   function cell(v, goal) { var c = pct(v, goal); return '<td class="' + level(c) + '" title="' + esc('เป้าหมาย ' + num(goal) + ' คน') + '"><b>' + num(v) + '</b>' + (has(c) ? '<i>' + p1(c) + '</i>' : '') + '</td>'; }
 
+  function sortRows(list) {
+    var key = function (r) { var c = pct(r.total, r.goal); return has(c) ? c : -1; };
+    return list.slice().sort(function (a, b) { return key(b) - key(a) || (b.total || 0) - (a.total || 0); });
+  }
   function render(m) {
     var s = summary(m), max = Math.max.apply(null, s.counts.concat([0]));
     var covAll = pct(s.total, m.goal);
@@ -53,7 +57,8 @@
       return '<div class="ag-bar' + (i === best ? ' top' : '') + '"><span class="ag-age">' + esc(ageName(a)) + '</span><div><div class="ag-track"><span class="ag-fill a' + i + '" style="width:' + w.toFixed(1) + '%"></span></div>' +
         '<p><b>' + num(s.counts[i]) + '</b> คน (' + p1(pct(s.counts[i], s.total)) + ') · เป้าหมาย ' + num(m.goals[i]) + ' · ครอบคลุม <b>' + p1(s.cov[i]) + '</b></p></div></div>';
     }).join('');
-    var rows = m.rows.slice().sort(function (a, b) { return (has(b.total) ? b.total : -1) - (has(a.total) ? a.total : -1); });
+    // เรียงตามความครอบคลุมรวมของหน่วยจากมากไปน้อย (คำนวณใหม่ตามข้อมูลทุกครั้ง) เท่ากันดูจำนวนคน ไม่มีข้อมูลอยู่ท้าย
+    var rows = sortRows(m.rows);
     var table = '<table class="ag-table"><thead><tr><th>หน่วยบริการ</th>' + m.ages.map(function (a) { return '<th>' + esc(a.replace('-', '–')) + '</th>'; }).join('') + '<th>รวม</th><th>เป้าหมาย</th><th>ครอบคลุม</th></tr></thead><tbody>' +
       rows.map(function (r) {
         return '<tr><th>' + esc(r.name) + '</th>' + m.ages.map(function (_, i) { return cell(r.counts ? r.counts[i] : null, r.goals[i]); }).join('') +
@@ -68,7 +73,7 @@
         kpi('k3', best < 0 ? 'กลุ่มอายุที่ลงทะเบียนมากที่สุด' : 'มากที่สุด อายุ ' + ageName(m.ages[best]), best < 0 ? null : max, best < 0 ? '' : p1(pct(max, s.total)), best < 0 ? 'ยังไม่มีข้อมูล' : 'ครอบคลุมเป้าหมายกลุ่มนี้ ' + p1(s.cov[best])) +
       '</div>' +
       '<div class="ag-body"><section class="ag-box"><h3>ผู้ลงทะเบียนตามกลุ่มอายุ (คน)</h3>' + bars + '</section>' +
-        '<section class="ag-box"><h3>จำนวนและความครอบคลุมตามกลุ่มอายุ รายหน่วยบริการ</h3><div class="ag-scroll">' + table + '</div>' +
+        '<section class="ag-box"><h3>จำนวนและความครอบคลุมตามกลุ่มอายุ รายหน่วยบริการ (เรียงตามความครอบคลุม)</h3><div class="ag-scroll">' + table + '</div>' +
         '<p class="ag-legend">ตัวเลขเล็กคือความครอบคลุมเป้าหมายของช่องนั้น <span class="c1">ต่ำกว่า 20%</span><span class="c2">20–49%</span><span class="c3">50–99%</span><span class="c4">100% ขึ้นไป</span><span class="na">ไม่มีข้อมูล</span></p></section></div>' +
       tail(m, s.points);
   }
@@ -149,5 +154,5 @@
       var a = document.createElement('a'); a.href = out.toDataURL('image/png'); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
     }).catch(function (e) { console.error(e); alert('สร้างรูปไม่สำเร็จ'); });
   }
-  window.MSAge = { render: render, summary: summary, renderTypes: renderTypes, typeSummary: typeSummary, savePng: savePng };
+  window.MSAge = { sortRows: sortRows, render: render, summary: summary, renderTypes: renderTypes, typeSummary: typeSummary, savePng: savePng };
 })();
