@@ -92,7 +92,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     const ex = (await open(false, 1440)).page;
     await ex.evaluate(() => { location.hash = 'overview/summary'; render(); });
     const want = await ex.evaluate(() => exportStamp());
-    assert.match(want, /^อัปเดตล่าสุด \d{1,2} (ธันวาคม|มกราคม) 25\d\d \d\d:\d\d น\.$/);
+    assert.match(want, /^อัปเดตล่าสุด ณ วัน\S+ที่ \d{1,2} (ธันวาคม|มกราคม) 25\d\d เวลา \d\d:\d\d น\.$/);
     const sheets = await ex.evaluate(() => { const got = []; const real = XLSX.writeFile; XLSX.writeFile = (wb) => got.push(XLSX.utils.sheet_to_csv(wb.Sheets.data)); document.querySelectorAll('#content button').forEach((b) => { if (/Excel/.test(b.textContent)) b.click(); }); XLSX.writeFile = real; return got; });
     assert.ok(sheets.length > 1);
     const src = ['แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข', 'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง'];
@@ -149,6 +149,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'header.png') });
   assert.deepEqual((await page.locator('#igShot .ig-lead').innerText()).split('\n'), ['ยอดลงทะเบียนจริง (หักยกเลิกแล้ว)', 'แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข']);
   assert.equal(await page.locator('#igShot .ig-foot').isVisible(), false);
+  assert.match(await page.locator('#igShot .ig-date').innerText(), /^อัปเดตล่าสุด ณ วัน/);
   assert.deepEqual((await page.locator('#footer').innerText()).trim().split(/\n+/), ['แหล่งข้อมูลประชากรเป้าหมาย: Person HDC. สสจ.มส. ณ พ.ย.2569', 'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง']);
   for (const [sel, ext] of [['.ig-png', '.png'], ['.ig-xlsx', '.xlsx']]) {
     const [file] = await Promise.all([page.waitForEvent('download'), page.click(sel)]);
@@ -445,7 +446,7 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     assert.notEqual(after, before);
     assert.match(after, /25 ธ\.ค\. 2569 09:07/);
     assert.equal(await u.evaluate(() => location.hash), '#result/district');
-    assert.match(await u.evaluate(() => exportStamp()), /25 ธันวาคม 2569 09:07/);
+    assert.match(await u.evaluate(() => exportStamp()), /25 ธันวาคม 2569 เวลา 09:07/);
     live.published_at = '2026-12-20T00:00:00Z'; // ชุดเก่ากว่าต้องไม่ทับของใหม่
     await u.evaluate(() => refreshIfNew());
     assert.equal(await u.locator('#meta b').first().innerText(), after);

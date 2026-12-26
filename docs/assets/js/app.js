@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'แหล่งข้อมูล: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.24.0'
+  version: '1.25.0'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -100,13 +100,13 @@ async function loadData() {
   var cfg = window.DASHBOARD_CONFIG, ds = null;
   if (window.MSAuth && await MSAuth.required()) {
     var r = await MSAuth.data();
-    return { ds: r.summary, tg: r.target, dates: r.summary.dates, updatedAt: HCCore.thaiDateTime(shownAt(r.summary)) };
+    return { ds: r.summary, tg: r.target, dates: r.summary.dates, updatedAt: HCCore.thaiDateTime(shownAt(r.summary)), updatedIso: shownAt(r.summary) };
   }
   ds = await latestSummary();
   if (!ds) return null;
   var tg = null;
   try { tg = await fetchJson(cfg.targetUrl); } catch (e) { console.warn(e.message); }
-  return { ds: ds, tg: tg, dates: ds.dates, updatedAt: HCCore.thaiDateTime(shownAt(ds)) };
+  return { ds: ds, tg: tg, dates: ds.dates, updatedAt: HCCore.thaiDateTime(shownAt(ds)), updatedIso: shownAt(ds) };
 }
 
 /* ---------- ขอบเขตข้อมูล ---------- */
