@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.26.0'
+  version: '1.27.0'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -563,9 +563,27 @@ function calendar(g, data, days, o) {
     .concat(MSCalc.analyze(rows.map(function (r) { return r.name; }), rows.map(function (r) { return r.total; }), { unit: unit, cumulative: cov }).map(function (t) { return 'รายหน่วยบริการ · ' + t; })));
 }
 
-/* ---------- แท็บแรก: Monitor ผลการดำเนินงาน (ปฏิทินเต็มหน้า ตามช่วงวันที่) ---------- */
-function perf(el, data, range) {
+/** ตัวกรองของ Monitor ผลการดำเนินงาน: เลือกปี พ.ศ. แล้วเลือกเดือน (มีเฉพาะที่มีข้อมูล) คืนช่วงวันที่ของเดือนนั้น */
+function yearMonth(el, data) {
+  var months = data.dates.map(function (d) { return d.slice(0, 7); }).filter(function (m, i, a) { return a.indexOf(m) === i; }).sort();
+  if (months.indexOf(SEL.pmonth) < 0) SEL.pmonth = months[months.length - 1];
+  var year = SEL.pmonth.slice(0, 4);
+  var years = months.map(function (m) { return m.slice(0, 4); }).filter(function (y, i, a) { return a.indexOf(y) === i; });
+  var inYear = months.filter(function (m) { return m.slice(0, 4) === year; });
+  var bar = add(el, 'filterbar');
+  bar.setAttribute('aria-label', 'เลือกปีและเดือน');
+  select(bar, 'ปี พ.ศ.', year, years.map(function (y) { return [y, String(Number(y) + 543)]; }), function (y) {
+    SEL.pmonth = months.filter(function (m) { return m.slice(0, 4) === y; }).pop();
+  });
+  select(bar, 'เดือน', SEL.pmonth, inYear.map(function (m) { return [m, MONTHS[Number(m.slice(5)) - 1]]; }), function (m) { SEL.pmonth = m; });
+  var days = data.dates.filter(function (d) { return d.slice(0, 7) === SEL.pmonth; }).sort();
+  return { from: days[0], to: days[days.length - 1] };
+}
+
+/* ---------- Monitor ผลการดำเนินงาน (ปฏิทินรายวันของเดือนที่เลือก) ---------- */
+function perf(el, data) {
   F = { status: 'active', unit: '', utype: '', gender: '', age: -1, ttype: '13', district: '' };
+  var range = yearMonth(el, data);
   var f = filterObj(data, range), idx = [];
   for (var i = f.i0; i <= f.i1; i++) idx.push(i);
   var days = idx.map(function (k) { return data.dates[k]; }), grain = MSCalc.autoGrain(range.from, range.to) === 'day' ? 'day' : 'week';
@@ -575,7 +593,7 @@ function perf(el, data, range) {
   PERIODS.filter(function (x) { return !TABSTATE.has('monitor/' + x[0]); }).forEach(function (x) {
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'btn btn-soft'; b.textContent = x[1];
-    b.onclick = function () { openPeriod(x[0], range.to); };
+    b.onclick = function () { if (x[0] === 'range') { PICK.from = range.from; PICK.to = range.to; } openPeriod(x[0], range.to); };
     links.appendChild(b);
   });
   var g = grid(el);
@@ -647,7 +665,7 @@ function periodPages(cov, graph) {
 }
 var TABS = [
   { id: 'overview', title: 'ภาพรวม', sub: 'อำเภอแม่สะเรียง', icon: 'fa-chart-pie', pages: [{ id: 'summary', title: 'สรุปภาพรวม', render: overview }] },
-  { id: 'perf', title: 'Monitor ผลการดำเนินงาน', sub: 'ปฏิทินตามช่วงวันที่', icon: 'fa-calendar-days', pages: [{ id: 'calendar', title: 'ปฏิทิน', render: perf }] },
+  { id: 'perf', title: 'Monitor ผลการดำเนินงาน', sub: 'ปฏิทินรายเดือน', icon: 'fa-calendar-days', pages: [{ id: 'calendar', title: 'ปฏิทิน', noDates: true, render: perf }] },
   { id: 'result', title: 'ผลการดำเนินงาน', sub: 'เทียบอำเภอในจังหวัด', icon: 'fa-scale-balanced', pages: [
     { id: 'district', title: 'เปรียบเทียบอำเภอ', render: compareDistricts },
     { id: 'age', title: 'กลุ่มอายุ เปรียบเทียบอำเภอ', render: compareAges }] },
