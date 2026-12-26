@@ -159,6 +159,10 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     if (process.env.SHOTS && ext === '.png') await file.saveAs(path.join(process.env.SHOTS, 'infographic.png'));
   }
   console.log('ok อินโฟกราฟิกอยู่บนสุด ยอดตรงกับ JSON บันทึกรูปและ Excel ได้');
+  for (const title of ['ผลงานสะสมรายหน่วยบริการ', 'ความครอบคลุมรายหน่วยบริการ']) {
+    const bars = await page.locator('#content .card', { has: page.locator('h3', { hasText: title }) }).locator('canvas').evaluate((c) => Chart.getChart(c).data.datasets[0].data);
+    assert.deepEqual(bars.map((v) => v ?? -1), bars.map((v) => v ?? -1).sort((a, b) => b - a), title + ' เรียงจากมากไปน้อย');
+  }
   await page.evaluate(() => { location.hash = 'overview/age'; render(); });
   const ageSum = (i) => ms.reduce((s, u) => s + u.age[i] - u.age_c[i], 0).toLocaleString('en-US');
   const foot = await page.locator('.ag-table tfoot tr:first-child td').allInnerTexts();

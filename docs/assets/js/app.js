@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.30.0'
+  version: '1.31.0'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -406,10 +406,16 @@ function overview(el, data, range) {
   var g = grid(el), units = msUnits(data), names = units.map(function (u) { return u.name; });
   var values = units.map(function (u) { return valueOf(data, u, f); });
   var cov = units.map(function (u, i) { return pctOf(values[i], tgt(targetUnits(data, BASE, u.code))); });
-  viz(card(g, { title: 'ผลงานรายหน่วยบริการ', sub: statusLabel() + ' (คน)', col: 6, color: 'blue' }),
-    { type: 'bar', name: 'overview-units', labels: names, sets: [{ label: statusLabel(), data: values }] });
+  // แต่ละกราฟเรียงตามค่าของตัวเองจากมากไปน้อย (ซ้ายสุดคือสูงสุด) หน่วยไม่มีข้อมูลอยู่ท้าย
+  var ranked = function (list) {
+    var order = list.map(function (_, i) { return i; }).sort(function (a, b) { return (has(list[b]) ? list[b] : -Infinity) - (has(list[a]) ? list[a] : -Infinity) || 0; });
+    return { labels: order.map(function (i) { return names[i]; }), data: order.map(function (i) { return list[i]; }) };
+  };
+  var byValue = ranked(values), byCov = ranked(cov);
+  viz(card(g, { title: 'ผลงานสะสมรายหน่วยบริการ', sub: statusLabel() + ' (คน)', col: 6, color: 'blue' }),
+    { type: 'bar', name: 'overview-units', labels: byValue.labels, sets: [{ label: statusLabel(), data: byValue.data }] });
   viz(card(g, { title: 'ความครอบคลุมรายหน่วยบริการ', sub: 'ร้อยละของ' + GOAL, col: 6, color: 'teal' }),
-    { type: 'bar', name: 'overview-coverage', labels: names, sets: [{ label: 'ร้อยละ', data: cov }] });
+    { type: 'bar', name: 'overview-coverage', labels: byCov.labels, sets: [{ label: 'ร้อยละ', data: byCov.data }] });
   var s = msScope(data), days = [];
   for (var i = f.i0; i <= f.i1; i++) days.push(i);
   viz(card(g, { title: 'ผลงานรายวัน · ' + s.name, sub: F.gender || F.age >= 0 ? 'ต้นทางไม่มีข้อมูลอายุ/เพศแยกรายวัน' : statusLabel(), col: 12, color: 'purple' }),
