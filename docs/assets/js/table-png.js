@@ -54,6 +54,11 @@
   function all(root, sel) { return Array.prototype.slice.call(root.querySelectorAll(sel)); }
   function make(tag, cls, txt) { var d = document.createElement(tag); if (cls) d.className = cls; if (txt) d.textContent = txt; return d; }
 
+  /* ตัดข้อความที่หัวรูปมีอยู่แล้ว (ยอดลงทะเบียนจริง และเวลาข้อมูล) กับข้อความที่ซ้ำกันเอง */
+  var SAID = /^(ยอด)?ลงทะเบียนจริง( \(คน\)| \(หักยกเลิกแล้ว\))?$|ข้อมูลวันที่|^ตัวเลขในปฏิทินคือยอดลงทะเบียนจริง/;
+  function fresh(lines) {
+    return lines.join(' · ').split(' · ').filter(function (s, i, a) { return s && !SAID.test(s) && a.indexOf(s) === i; });
+  }
   /** ข้อความประกอบรูป: ชื่อการ์ด ตัวกรองที่เลือก เวลาของข้อมูล และหมายเหตุ */
   function context(table) {
     var card = table.closest('.card'), content = document.getElementById('content') || document.body;
@@ -61,7 +66,7 @@
       var opt = s.options[s.selectedIndex], label = s.closest('label') || s.parentNode;
       var name = text(label.querySelector('.flabel,span,b')), value = opt ? text(opt) : '';
       // ฐานประชากรค่าปกติไม่ต้องขึ้นหัวรูป ท้ายรูปอ้างอิง Person: HDC (Type 1, 3) ข้อความเดียวอยู่แล้ว
-      return value && !/^(ทุก|ทั้ง|อัตโนมัติ)/.test(value) && value !== 'Type 1 + 3' ? (name ? name + ': ' : '') + value : '';
+      return value && !/^(ทุก|ทั้ง|อัตโนมัติ)/.test(value) && value !== 'Type 1 + 3' && value !== 'ลงทะเบียนจริง' ? (name ? name + ': ' : '') + value : '';
     }).filter(Boolean);
     var subs = card ? all(card, '.card-sub') : [];
     var site = window.SITE || {};
@@ -70,7 +75,7 @@
       site: site.title || document.title,
       info: [text(content.querySelector('.range-note'))].concat(picked).filter(Boolean).join(' · '),
       legend: card && table.classList.contains('heat') ? card.querySelector('.heat-legend') : null,
-      notes: subs.map(function (s) { return text(s).replace(/ · กด.*$/, ''); }).concat(all(content, '.note > div').map(text)).filter(Boolean)
+      notes: fresh(subs.map(function (s) { return text(s).replace(/ · กด.*$/, ''); }).concat(all(content, '.note > div').map(text)))
     };
   }
 

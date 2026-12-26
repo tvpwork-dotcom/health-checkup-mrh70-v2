@@ -170,7 +170,8 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     await TablePNG.saveChart(document.querySelector('#content .card canvas'), 'x');
     window.html2canvas = real; return seen;
   });
-  assert.doesNotMatch(sheetText, /ฐานประชากร/);
+  assert.doesNotMatch(sheetText, /ฐานประชากร|สถานะ: ลงทะเบียนจริง|ลงทะเบียนจริง \(คน\)|ข้อมูลวันที่/);
+  assert.equal(sheetText.split('ลงทะเบียนจริง').length, 2, 'คำว่าลงทะเบียนจริงในรูปมีครั้งเดียว');
   assert.equal(sheetText.split('แหล่งข้อมูล Person: HDC').length, 2);
   await page.evaluate(() => { location.hash = 'overview/age'; render(); });
   const ageSum = (i) => ms.reduce((s, u) => s + u.age[i] - u.age_c[i], 0).toLocaleString('en-US');
