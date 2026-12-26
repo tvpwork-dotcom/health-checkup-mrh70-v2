@@ -61,9 +61,7 @@
       }).join('') +
       '</tbody><tfoot><tr><th>รวมทั้งอำเภอ</th>' + s.counts.map(function (v) { return '<td>' + num(v) + '</td>'; }).join('') + '<td>' + num(s.total) + '</td><td>' + num(m.goal) + '</td><td>' + p1(covAll) + '</td></tr>' +
       '<tr class="ag-goal"><th>เป้าหมาย 30%</th>' + m.goals.map(function (v) { return '<td>' + num(v) + '</td>'; }).join('') + '<td colspan="3"></td></tr></tfoot></table>';
-    return '<div class="ag" id="agShot">' +
-      '<header class="ag-head"><p class="ag-net">' + esc(m.network) + '</p><p class="ag-sys">' + esc(m.system) + '</p><h2>' + esc(m.title) + ' <em>' + esc(m.highlight) + '</em></h2>' +
-      '<p class="ag-lead">' + m.lead.map(esc).join(' · ') + '</p><p class="ag-date">' + esc(m.asOf) + '</p></header>' +
+    return head(m) +
       '<div class="ag-kpis">' +
         kpi('k1', 'ลงทะเบียนจริง', s.total, '', 'เป้าหมาย 30% ' + num(m.goal) + ' คน · ครอบคลุม ' + p1(covAll)) +
         kpi('k2', 'อายุ 35 ปีขึ้นไป', older, p1(pct(older, s.total)), 'เป้าหมายกลุ่มนี้ ' + num(olderGoal) + ' คน · ครอบคลุม ' + p1(pct(older, olderGoal))) +
@@ -72,8 +70,67 @@
       '<div class="ag-body"><section class="ag-box"><h3>ผู้ลงทะเบียนตามกลุ่มอายุ (คน)</h3>' + bars + '</section>' +
         '<section class="ag-box"><h3>จำนวนและความครอบคลุมตามกลุ่มอายุ รายหน่วยบริการ</h3><div class="ag-scroll">' + table + '</div>' +
         '<p class="ag-legend">ตัวเลขเล็กคือความครอบคลุมเป้าหมายของช่องนั้น <span class="c1">ต่ำกว่า 20%</span><span class="c2">20–49%</span><span class="c3">50–99%</span><span class="c4">100% ขึ้นไป</span><span class="na">ไม่มีข้อมูล</span></p></section></div>' +
-      (s.points.length ? '<div class="ag-points"><h3>ประเด็นสำคัญ</h3><ol>' + s.points.map(function (t, i) { return '<li><b>' + (i + 1) + '</b><span>' + esc(t) + '</span></li>'; }).join('') + '</ol></div>' : '') +
+      tail(m, s.points);
+  }
+  function head(m) {
+    return '<div class="ag" id="agShot">' +
+      '<header class="ag-head"><p class="ag-net">' + esc(m.network) + '</p><p class="ag-sys">' + esc(m.system) + '</p><h2>' + esc(m.title) + ' <em>' + esc(m.highlight) + '</em></h2>' +
+      '<p class="ag-lead">' + m.lead.map(esc).join(' · ') + '</p><p class="ag-date">' + esc(m.asOf) + '</p></header>';
+  }
+  function tail(m, points) {
+    return (points.length ? '<div class="ag-points"><h3>ประเด็นสำคัญ</h3><ol>' + points.map(function (t, i) { return '<li><b>' + (i + 1) + '</b><span>' + esc(t) + '</span></li>'; }).join('') + '</ol></div>' : '') +
       '<footer class="ag-foot">' + m.refs.map(esc).join('<br>') + '</footer></div>';
+  }
+
+  /* ---------- แยกประเภทหน่วยบริการ: m.types = [{ name, units, missing: [ชื่อ], counts: [7] | null, goals: [7], total, goal }] ---------- */
+  function typeSummary(m) {
+    var known = m.types.filter(function (t) { return t.counts; });
+    var counts = m.ages.map(function (_, i) { return known.length ? sum(known.map(function (t) { return t.counts[i]; })) : null; });
+    var total = known.length ? sum(counts) : null;
+    var points = [];
+    if (total > 0) {
+      points.push('สัดส่วนผู้ลงทะเบียน: ' + known.map(function (t) { return t.name + ' ' + num(t.total) + ' คน (' + p1(pct(t.total, total)) + ')'; }).join(' · '));
+      var byCov = known.filter(function (t) { return t.goal > 0; }).sort(function (a, b) { return pct(b.total, b.goal) - pct(a.total, a.goal); });
+      if (byCov.length > 1) {
+        var hi = byCov[0], lo = byCov[byCov.length - 1];
+        points.push('ความครอบคลุม ' + hi.name + ' ' + p1(pct(hi.total, hi.goal)) + ' เทียบ ' + lo.name + ' ' + p1(pct(lo.total, lo.goal)) + ' ต่างกัน ' + p1(pct(hi.total, hi.goal) - pct(lo.total, lo.goal)).replace('%', ' จุดร้อยละ'));
+      }
+      points.push('กลุ่มอายุที่ลงทะเบียนมากที่สุด: ' + known.filter(function (t) { return t.total > 0; }).map(function (t) {
+        var i = t.counts.indexOf(Math.max.apply(null, t.counts));
+        return t.name + ' ' + ageName(m.ages[i]) + ' ' + num(t.counts[i]) + ' คน';
+      }).join(' · '));
+      if (byCov.length > 1) {
+        var gaps = m.ages.map(function (_, i) { var a = pct(byCov[0].counts[i], byCov[0].goals[i]), b = pct(byCov[1].counts[i], byCov[1].goals[i]); return has(a) && has(b) ? { i: i, a: a, b: b, d: Math.abs(a - b) } : null; }).filter(Boolean).sort(function (x, y) { return y.d - x.d; });
+        if (gaps.length) points.push('กลุ่มอายุที่ความครอบคลุมต่างกันมากที่สุด ' + ageName(m.ages[gaps[0].i]) + ': ' + byCov[0].name + ' ' + p1(gaps[0].a) + ' · ' + byCov[1].name + ' ' + p1(gaps[0].b));
+      }
+    }
+    return { counts: counts, total: total, points: points };
+  }
+  function renderTypes(m) {
+    var s = typeSummary(m);
+    var max = Math.max.apply(null, [0].concat.apply([0], m.types.map(function (t) { return t.counts || []; })));
+    var cards = m.types.map(function (t, n) {
+      return kpi('t' + n, t.name + ' (' + t.units + ' แห่ง)', t.total, has(pct(t.total, s.total)) ? p1(pct(t.total, s.total)) : '', 'เป้าหมาย 30% ' + num(t.goal) + ' คน · ครอบคลุม ' + p1(pct(t.total, t.goal)));
+    }).join('') + kpi('k3', 'รวมทั้งอำเภอ', s.total, '', 'เป้าหมาย 30% ' + num(m.goal) + ' คน · ครอบคลุม ' + p1(pct(s.total, m.goal)));
+    var bars = m.ages.map(function (a, i) {
+      return '<div class="ag-bar"><span class="ag-age">' + esc(ageName(a)) + '</span><div>' + m.types.map(function (t, n) {
+        var v = t.counts ? t.counts[i] : null, w = max > 0 && v > 0 ? Math.max(2, v / max * 100) : 0;
+        return '<div class="ag-pair"><div class="ag-track"><span class="ag-fill t' + n + '" style="width:' + w.toFixed(1) + '%"></span></div><p><b>' + num(v) + '</b> · ' + p1(pct(v, t.goals[i])) + '</p></div>';
+      }).join('') + '</div></div>';
+    }).join('');
+    var legend = '<p class="ag-legend ag-key">' + m.types.map(function (t, n) { return '<span class="t' + n + '"></span>' + esc(t.name); }).join('') + ' · ตัวเลข: คน · ครอบคลุม</p>';
+    var groups = m.types.concat([{ name: 'รวมทั้งอำเภอ', counts: s.total === null ? null : s.counts, goals: m.goals, total: s.total, goal: m.goal }]);
+    var trio = function (v, g) { var c = pct(v, g); return '<td class="ag-n">' + num(v) + '</td><td>' + num(g) + '</td><td class="' + level(c) + '"><b>' + p1(c) + '</b></td>'; };
+    var table = '<table class="ag-table ag-types"><thead><tr><th rowspan="2">กลุ่มอายุ</th>' + groups.map(function (g) { return '<th colspan="3">' + esc(g.name) + '</th>'; }).join('') + '</tr><tr>' +
+      groups.map(function () { return '<th>ลงทะเบียน</th><th>เป้าหมาย</th><th>ครอบคลุม</th>'; }).join('') + '</tr></thead><tbody>' +
+      m.ages.map(function (a, i) { return '<tr><th>' + esc(ageName(a)) + '</th>' + groups.map(function (g) { return trio(g.counts ? g.counts[i] : null, g.goals[i]); }).join('') + '</tr>'; }).join('') +
+      '</tbody><tfoot><tr><th>รวม</th>' + groups.map(function (g) { return '<td>' + num(g.total) + '</td><td>' + num(g.goal) + '</td><td>' + p1(pct(g.total, g.goal)) + '</td>'; }).join('') + '</tr></tfoot></table>';
+    var missing = [].concat.apply([], m.types.map(function (t) { return t.missing; }));
+    return head(m) + '<div class="ag-kpis">' + cards + '</div>' +
+      '<div class="ag-body"><section class="ag-box"><h3>เปรียบเทียบตามกลุ่มอายุ</h3>' + bars + legend + '</section>' +
+      '<section class="ag-box"><h3>ผลงาน เป้าหมาย และความครอบคลุม แยกประเภทหน่วยบริการ</h3><div class="ag-scroll">' + table + '</div>' +
+      (missing.length ? '<p class="ag-legend">' + esc(missing.join(', ')) + ' ไม่ปรากฏในต้นทาง ไม่มีผลงาน แต่ยังนับรวมในเป้าหมาย</p>' : '') + '</section></div>' +
+      tail(m, s.points);
   }
 
   var OUT_W = 3840, OUT_H = 2160;
@@ -92,5 +149,5 @@
       var a = document.createElement('a'); a.href = out.toDataURL('image/png'); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
     }).catch(function (e) { console.error(e); alert('สร้างรูปไม่สำเร็จ'); });
   }
-  window.MSAge = { render: render, summary: summary, savePng: savePng };
+  window.MSAge = { render: render, summary: summary, renderTypes: renderTypes, typeSummary: typeSummary, savePng: savePng };
 })();

@@ -179,6 +179,23 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   }
   if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, 'age-page.png'), fullPage: true });
   console.log('ok ภาพรวมกลุ่มอายุ ยอดตรงกับ JSON บันทึกรูป 16:9 และ Excel ได้');
+  await page.evaluate(() => { location.hash = 'overview/agetype'; render(); });
+  const byType = (type) => ms.filter((u) => u.type === type).reduce((s, u) => s + u.total - u.cancelled, 0).toLocaleString('en-US');
+  assert.deepEqual(await page.locator('.ag-kpi b').allInnerTexts(), [byType('รพ.สต.'), byType('โรงพยาบาล'), active.toLocaleString('en-US')]);
+  const typeFoot = await page.locator('.ag-types tfoot td').allInnerTexts();
+  assert.deepEqual([typeFoot[0], typeFoot[3], typeFoot[6], typeFoot[7]], [byType('รพ.สต.'), byType('โรงพยาบาล'), active.toLocaleString('en-US'), '12,853']);
+  assert.equal(await page.locator('.ag-types tbody tr').count(), 7);
+  assert.equal(await page.locator('.ag-points li').count(), 4);
+  for (const [sel, ext] of [['.ag-png', '.png'], ['.ag-xlsx', '.xlsx']]) {
+    const [file] = await Promise.all([page.waitForEvent('download'), page.click(sel)]);
+    assert.ok(file.suggestedFilename().endsWith(ext), file.suggestedFilename());
+    if (ext === '.png') {
+      const png = fs.readFileSync(await file.path());
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [3840, 2160]);
+      if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, 'agetype-export.png'), png);
+    }
+  }
+  console.log('ok ภาพรวมกลุ่มอายุแยกประเภทหน่วยบริการ ยอดตรงกับ JSON ส่งออกได้');
   await page.evaluate(() => { location.hash = 'overview/summary'; render(); });
   const first = () => page.locator('.kpi-value').first().innerText();
   assert.equal(await first(), active.toLocaleString('th-TH'));

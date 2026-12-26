@@ -45,6 +45,14 @@
 @container (min-width:720px){.ag-points ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container (min-width:1500px){.ag-body{grid-template-columns:minmax(0,4fr) minmax(0,8fr)}}
 @container (max-width:560px){.ag-kpis{grid-template-columns:minmax(0,1fr)}.ag-head h2{font-size:1.2rem}}
+.ag-kpi.t0{background:#F0FDFA;border-color:#5EEAD4}.ag-kpi.t1{background:#EFF6FF;border-color:#93C5FD}.ag-kpi.t1 h4{background:#1D4ED8}
+.ag-pair{display:grid;grid-template-columns:minmax(0,1fr) 108px;gap:8px;align-items:center;margin:2px 0}
+.ag-pair .ag-track{height:13px}.ag-pair p{white-space:nowrap}
+.ag-fill.t0,.ag-key span.t0{background:linear-gradient(90deg,#2DD4BF,#0F766E)}.ag-fill.t1,.ag-key span.t1{background:linear-gradient(90deg,#60A5FA,#1E3A8A)}
+.ag .ag-key span{display:inline-block;width:22px;height:11px;border-radius:3px;margin:0 6px 0 10px;padding:0}
+.ag .ag-types thead th{font-size:.92em}.ag .ag-types td.ag-n{font-weight:800}
+.ag-export .ag-types{font-size:19px}.ag-export .ag-types thead th{font-size:17px}
+.ag-export .ag-pair p{font-size:16px}.ag-export .ag-pair{grid-template-columns:minmax(0,1fr) 130px}.ag-export .ag-pair .ag-track{height:17px}
 /* รูปที่บันทึก: 1920x1080 (16:9) */
 .ag.ag-export{width:1920px!important;min-height:1080px;box-sizing:border-box;display:flex;flex-direction:column;container-type:normal;border:0;border-radius:0;padding:18px 24px}
 .ag-export .ag-head{padding:8px 16px 10px}.ag-export .ag-net{font-size:21px}.ag-export .ag-sys{font-size:17px}.ag-export .ag-head h2{font-size:34px}.ag-export .ag-lead{font-size:18px}.ag-export .ag-head .ag-date{font-size:19px}
