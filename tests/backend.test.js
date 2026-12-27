@@ -153,7 +153,7 @@ test('2 ชั้นแบบบังคับ: ตั้งค่าตอน�
 test('ลองผิด 5 ครั้งถูกพัก', () => {
   const e = ready();
   for (let i = 0; i < 5; i++) login(e, 'Wr999999');
-  assert.match(login(e).message, /15 นาที/);
+  assert.match(login(e).message, /3 นาที/);
 });
 test('ลืมรหัสผ่าน: ลิงก์ใช้ได้ครั้งเดียว หมดอายุได้ และตัดการเข้าใช้เดิม', () => {
   const e = ready();
