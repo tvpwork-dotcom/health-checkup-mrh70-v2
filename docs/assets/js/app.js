@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.38.1'
+  version: '1.39.0'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -207,8 +207,8 @@ function notes(el, data, f, extra) {
     .concat(missing, extra || []));
 }
 /* ---------- กราฟสีสัน ---------- */
-var VIVID = ['#3B82F6', '#14B8A6', '#8B5CF6', '#EC4899', '#F59E0B', '#10B981', '#EF4444', '#0EA5E9', '#6366F1', '#84CC16', '#D946EF', '#F97316'];
-var BASE_COLOR = '#F97316';
+var VIVID = ['#7BA7F7', '#5CC8BA', '#A996F0', '#F28FB8', '#F6C667', '#74CE9E', '#F28B8B', '#76C7EE', '#9FB0F5', '#A8D77A', '#D9A0EC', '#F7B98A']; // พาสเทลชุดเดียวกับเว็บจังหวัด
+var BASE_COLOR = '#F7A072';
 /** กราฟของแม่แบบ แล้วแต่งสี: แท่งชุดเดียวใช้สีต่างกันทุกแท่ง ถ้าแกนเป็นอำเภอ แม่สะเรียงเป็นสีส้มเข้มมีขอบ อำเภออื่นสีอ่อน */
 function analysisOf(o) {
   var lines = [];
@@ -244,7 +244,7 @@ function shaded(colors) {
     var i = ctx.dataIndex, hex = Array.isArray(colors) ? colors[(i || 0) % colors.length] : colors, area = ctx.chart.chartArea;
     if (!area || i === undefined || !/^#[0-9a-f]{6}$/i.test(hex)) return hex;
     var g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
-    g.addColorStop(0, hex); g.addColorStop(1, hex + 'A6');
+    g.addColorStop(0, hex); g.addColorStop(1, hex + 'D9');
     return g;
   };
 }
@@ -258,7 +258,7 @@ function targetStyle(c) {
       var y = ctx.chart.scales.y, gap = y.getPixelForValue(done.data[ctx.dataIndex] || 0) - y.getPixelForValue(ctx.dataset.data[ctx.dataIndex]);
       return Math.max(4, 36 - gap);
     } } });
-  Object.assign(done, { backgroundColor: shaded('#DB2777'), grouped: false, order: 1, barPercentage: .55,
+  Object.assign(done, { backgroundColor: shaded('#F28FB8'), grouped: false, order: 1, barPercentage: .55,
     datalabels: { display: roomy, anchor: 'end', align: 'top', color: '#9D174D', textAlign: 'center', font: { size: 11, weight: '800' }, formatter: function (v, ctx) {
       var p = pctOf(v, ctx.chart.data.datasets[0].data[ctx.dataIndex]);
       return fmt(v) + (p === null ? '' : '\n' + fmt(p) + '%');
@@ -282,10 +282,10 @@ function viz(body, o) {
   var c = CHARTS[CHARTS.length - 1], sets = c.data.datasets, labels = c.data.labels;
   var color = labels.map(function (_, i) { return VIVID[i % VIVID.length]; });
   var base = labels.indexOf(BASE);
-  if (base >= 0) color = color.map(function (x, i) { return i === base ? BASE_COLOR : (x === BASE_COLOR ? VIVID[0] : x) + '80'; });
+  if (base >= 0) color = color.map(function (x, i) { return i === base ? BASE_COLOR : x; });
   if (c.config.type === 'line') {
     sets.forEach(function (d) {
-      var hex = sets.length > 1 ? d.borderColor : '#8B5CF6';
+      var hex = sets.length > 1 ? d.borderColor : '#A996F0';
       d.borderColor = hex; d.backgroundColor = hex + '33'; d.fill = sets.length === 1;
       d.pointBackgroundColor = sets.length > 1 ? hex : color; d.pointBorderColor = '#fff'; d.pointBorderWidth = 2; d.pointRadius = 6;
     });
@@ -550,7 +550,7 @@ function coverageUnits(el, data, range) {
   });
   var g = grid(el);
   targetStyle(viz(card(g, { title: GOAL + ' เทียบผลงาน', sub: 'คน', col: 12, color: 'blue' }),
-    { type: 'bar', name: 'unit-target', key: 1, unit: 'คน', labels: names, sets: [{ label: GOAL, noSum: true, data: rows.map(function (r) { return r[2]; }), color: '#C7D2FE' }, { label: statusLabel(), data: rows.map(function (r) { return r[3]; }), color: '#EC4899' }] }));
+    { type: 'bar', name: 'unit-target', key: 1, unit: 'คน', labels: names, sets: [{ label: GOAL, noSum: true, data: rows.map(function (r) { return r[2]; }), color: '#DBEAFE' }, { label: statusLabel(), data: rows.map(function (r) { return r[3]; }), color: '#F28FB8' }] }));
   rows.sort(function (a, b) { return (has(b[4]) ? b[4] : -1) - (has(a[4]) ? a[4] : -1); });
   var ranking = card(g, { title: 'ความครอบคลุมรายหน่วยบริการ', sub: 'เรียงจากมากไปน้อย · แถบเต็มเท่ากับ 100% ของ' + GOAL, col: 12, color: 'teal' });
   rankList(ranking, rows);
@@ -571,7 +571,7 @@ function coverageAges(el, data, range) {
   viz(card(g, { title: 'ความครอบคลุมรายกลุ่มอายุ · ' + s.name, sub: 'ร้อยละของ' + GOAL, col: 12, color: 'teal' }),
     { type: 'bar', name: 'age-coverage', labels: labels, sets: [{ label: 'ร้อยละ', data: cov }] });
   targetStyle(viz(card(g, { title: GOAL + ' เทียบผลงานรายกลุ่มอายุ', sub: 'คน', col: 12, color: 'blue' }),
-    { type: 'bar', name: 'age-target-chart', unit: 'คน', labels: labels, sets: [{ label: GOAL, noSum: true, data: rows.map(function (r) { return r[2]; }), color: '#C7D2FE' }, { label: statusLabel(), data: rows.map(function (r) { return r[3]; }), color: '#EC4899' }] }));
+    { type: 'bar', name: 'age-target-chart', unit: 'คน', labels: labels, sets: [{ label: GOAL, noSum: true, data: rows.map(function (r) { return r[2]; }), color: '#DBEAFE' }, { label: statusLabel(), data: rows.map(function (r) { return r[3]; }), color: '#F28FB8' }] }));
   rankList(card(g, { title: 'แถบความครอบคลุมรายกลุ่มอายุ', sub: 'เรียงตามอายุ · แถบเต็มเท่ากับ 100% ของ' + GOAL, col: 12, color: 'teal' }), rows, true);
   table(card(g, { title: 'ประชากร เป้าหมาย และผลงานรายกลุ่มอายุ', col: 12, color: 'blue' }), { name: 'age-target', head: ['กลุ่มอายุ', 'ประชากรทั้งหมด', GOAL, statusLabel(), 'ความครอบคลุม (%)'], rows: rows });
   var us = msUnits(data);
