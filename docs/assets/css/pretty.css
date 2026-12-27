@@ -36,3 +36,19 @@
 .ag-kpi:nth-child(1) h4::before{content:"\f4fc"}.ag-kpi:nth-child(2) h4::before{content:"\f140"}.ag-kpi:nth-child(3) h4::before{content:"\f200"}.ag-kpi:nth-child(4) h4::before{content:"\f0c0"}
 .ag-kpi.t0 h4::before{content:"\e3b2"}.ag-kpi.t1 h4::before{content:"\f0f8"}
 .analysis>b::before{content:"\e522"}
+/* แทนสีอ่อนที่เหลือด้วยสีสด ตัวเลขขาวบนพื้นสีเข้ม */
+.ig .ig-top .ig-box{border:0;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ig .ig-top .ig-cum{background:linear-gradient(135deg,#1D4ED8,#0284C7)}.ig .ig-top .ig-day{background:linear-gradient(135deg,#C2410C,#EA580C)}.ig .ig-top .ig-sex{background:linear-gradient(135deg,#6D28D9,#9333EA)}
+.ig .ig-top .ig-box>i,.ig .ig-top .ig-box h4,.ig .ig-top .ig-box .ig-num b,.ig .ig-top .ig-box small,.ig .ig-top .ig-box .ig-note{color:#fff}
+.ig .ig-top .ig-pair p{color:#fff;background:#1D4ED8;border-radius:12px;padding:6px 14px}.ig .ig-top .ig-pair p.f{background:#DB2777}
+.ig .ig-table thead th{background:#1D4ED8}.ig .ig-table tbody tr:nth-child(even){background:#EFF6FF}.ig .ig-table tfoot th,.ig .ig-table tfoot td{background:#F97316;color:#fff}
+.ag .ag-kpi{border:0;color:#fff;background:linear-gradient(135deg,var(--a1),var(--a2));-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ag .ag-kpi:nth-child(1),.ag .ag-kpi.t0{--a1:#047857;--a2:#059669}.ag .ag-kpi:nth-child(2),.ag .ag-kpi.t1{--a1:#1D4ED8;--a2:#0284C7}.ag .ag-kpi:nth-child(3),.ag .ag-kpi.k3{--a1:#C2410C;--a2:#EA580C}.ag .ag-kpi:nth-child(4){--a1:#6D28D9;--a2:#9333EA}
+.ag .ag-kpi h4{background:rgba(0,0,0,.25);color:#fff}.ag .ag-kpi p,.ag .ag-kpi p em,.ag .ag-kpi span{color:#fff}
+.ag .ag-table thead th{background:#1D4ED8}.ag .ag-table tfoot th,.ag .ag-table tfoot td{background:#F97316;color:#fff}
+.ag .ag-table tfoot tr.ag-goal th,.ag .ag-table tfoot tr.ag-goal td{background:#1D4ED8;color:#fff}
+.ag .ag-table td.ag-sum{background:#FDE047;color:#0F172A}
+/* ระดับความครอบคลุม: แดง ส้ม น้ำเงินเขียว เขียว */
+.ag .c1,.ag .ag-table td.c1{background:#E11D48;color:#fff}.ag .c2,.ag .ag-table td.c2{background:#F97316;color:#111827}.ag .c3,.ag .ag-table td.c3{background:#06B6D4;color:#111827}.ag .c4,.ag .ag-table td.c4{background:#22C55E;color:#111827}
+.ag .ag-table td.c1 i,.ag .ag-table td.c1 b{color:#fff}.ag .ag-table td.c2 i,.ag .ag-table td.c3 i,.ag .ag-table td.c4 i{color:#111827}
+.ig .ig-ages .ig-age .ig-bar{background:#CBD5E1}
