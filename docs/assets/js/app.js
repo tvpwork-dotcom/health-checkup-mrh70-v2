@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.43.0'
+  version: '1.44.0'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -74,7 +74,7 @@ function pruneTabs() {
       if (TABSTATE.needsLogin && TABSTATE.needsLogin(tab.id + '/' + p.id)) { p.render = lockedPage; p.noDates = true; }
     });
   });
-  if (TABSTATE.member && window.MSAuth) MSAuth.buttons(TABSTATE.admin);
+  if (TABSTATE.member && window.MSAuth) MSAuth.buttons(TABSTATE.admin, TABSTATE.member.name);
   var h = location.hash.slice(1); // ลิงก์ตรงไปแท็บที่ปิด: โครงกลางแสดงแท็บแรกที่เปิดอยู่ ล้างที่อยู่ให้ตรงกัน
   if (h && TABSTATE.has(h)) history.replaceState(null, '', location.pathname + location.search);
 }

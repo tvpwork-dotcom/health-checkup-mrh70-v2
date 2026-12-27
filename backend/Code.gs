@@ -22,8 +22,8 @@ function siteUrl_(site) {
   return (s && s.url) || setting_('APP_URL');
 }
 var COLS = {
-  USERS: ['email', 'first', 'last', 'position', 'org', 'status', 'salt', 'hash', 'created_at', 'approved_at', 'reset_hash', 'reset_expires', 'totp', 'totp_pending', 'totp_last', 'totp_mode'],
-  SESSIONS: ['token_hash', 'email', 'expires']
+  USERS: ['email', 'first', 'last', 'position', 'org', 'status', 'salt', 'hash', 'created_at', 'approved_at', 'reset_hash', 'reset_expires', 'totp', 'totp_pending', 'totp_last', 'totp_mode', 'sites'],
+  SESSIONS: ['token_hash', 'email', 'expires', 'site']
 };
 var SESSION_MS = 12 * 3600000, RESET_MS = 30 * 60000, ROUNDS = 1000;
 /* ใส่ผิดได้กี่ครั้งและต้องรอกี่นาที ผู้ดูแลปรับได้ในช่วงนี้เท่านั้น (ปิดการป้องกันไม่ได้) */
@@ -35,6 +35,7 @@ var MSG = {
   forgot: 'ถ้าอีเมลนี้มีบัญชีที่ใช้งานได้ ระบบส่งลิงก์ตั้งรหัสผ่านใหม่ให้แล้ว ลิงก์ใช้ได้ 30 นาที',
   badReset: 'ลิงก์ตั้งรหัสผ่านใช้ไม่ได้หรือหมดอายุ กรุณาขอลิงก์ใหม่',
   policy: 'รหัสผ่านต้องยาว 8-64 ตัว ใช้ตัวอักษรอังกฤษและตัวเลขเท่านั้น มีตัวใหญ่อย่างน้อย 1 ตัวเล็กอย่างน้อย 1 และตัวเลขอย่างน้อย 6 ตัว',
+  denied: 'บัญชีนี้ไม่ได้รับสิทธิ์ใช้เว็บไซต์นี้ กรุณาติดต่อผู้ดูแลระบบ',
   session: 'กรุณาเข้าสู่ระบบใหม่',
   needCode: 'กรอกรหัส 6 หลักจากแอป Google Authenticator',
   badCode: 'รหัส 6 หลักไม่ถูกต้องหรือหมดอายุ กรุณารอรหัสใหม่แล้วลองอีกครั้ง',
@@ -84,7 +85,7 @@ function admins_() { return String(props_().getProperty('ADMIN_EMAILS') || '').t
 function apiUsers() {
   requireAdmin_();
   return rows_('USERS').map(function (u) {
-    return { blocked: count_('fail:' + sha_(u.email)) >= lockPolicy_().max, email: u.email, first: u.first, last: u.last, position: u.position, org: u.org, status: u.status, created_at: u.created_at, totp: !!u.totp, mode: u.totp_mode || '' };
+    return { blocked: count_('fail:' + sha_(u.email)) >= lockPolicy_().max, email: u.email, first: u.first, last: u.last, position: u.position, org: u.org, status: u.status, created_at: u.created_at, totp: !!u.totp, mode: u.totp_mode || '', sites: u.sites ? u.sites.split(',') : Object.keys(SITES) };
   });
 }
 function apiUserAction(email, action) {
@@ -124,6 +125,22 @@ function apiLockPolicy(max, minutes) {
     props_().setProperty('LOCK_MINUTES', String(minutes));
   }
   return lockPolicy_();
+}
+/** กำหนดเว็บที่ใช้ได้ (ทีละคนหรือหลายคน): เลือกครบทุกเว็บ = ไม่จำกัด; ห้ามใช้ทุกเว็บให้กด "ปิดใช้งาน" แทน */
+function apiUserSites(emails, sites) {
+  requireAdmin_();
+  var all = Object.keys(SITES);
+  var list = all.filter(function (k) { return [].concat(sites).indexOf(k) >= 0; });
+  if (!list.length || [].concat(sites).some(function (k) { return all.indexOf(k) < 0; })) throw new Error('เลือกเว็บไซต์อย่างน้อยหนึ่งเว็บ');
+  return locked_(function () {
+    var users = rows_('USERS');
+    var wanted = [].concat(emails);
+    var picked = users.filter(function (x) { return wanted.indexOf(x.email) >= 0; });
+    if (!wanted.length || picked.length !== wanted.length) throw new Error('ไม่พบผู้ใช้');
+    picked.forEach(function (u) { u.sites = list.length === all.length ? '' : list.join(','); });
+    write_('USERS', users);
+    return picked.length;
+  });
 }
 /** ค่ารวมของทุกคน: true = บังคับ, false = ให้เลือกเอง; การตั้งค่ารวมจะล้างค่าที่ตั้งรายคนไว้ */
 function apiTotpPolicy(required) {
@@ -304,10 +321,13 @@ function mail_(to, subject, body) {
 }
 
 /* ---------- ช่วงเข้าใช้ ---------- */
-function newSession_(email) {
+/** เว็บที่สมาชิกใช้ได้ (sites ว่าง = ทุกเว็บ) ตรวจกับเว็บที่ล็อกอินเข้ามา */
+function allowed_(u, site) { return !u.sites || (!!site && u.sites.split(',').indexOf(site) >= 0); }
+function siteKey_(v) { return Object.prototype.hasOwnProperty.call(SITES, String(v)) ? String(v) : ''; }
+function newSession_(email, site) {
   var token = random_();
   var list = rows_('SESSIONS').filter(function (s) { return Number(s.expires) > now_(); });
-  list.push({ token_hash: sha_(token), email: email, expires: String(now_() + SESSION_MS) });
+  list.push({ token_hash: sha_(token), email: email, expires: String(now_() + SESSION_MS), site: site || '' });
   write_('SESSIONS', list);
   return token;
 }
@@ -321,7 +341,7 @@ function sessionUser_(token) {
   var s = rows_('SESSIONS').filter(function (x) { return x.token_hash === h && Number(x.expires) > now_(); })[0];
   if (!s) return null;
   if (s.email.indexOf('admin:') === 0) return admins_().indexOf(s.email.slice(6)) < 0 ? null : { email: s.email, first: 'ผู้ดูแลระบบ', last: '', admin: true };
-  return rows_('USERS').filter(function (u) { return u.email === s.email && u.status === 'ACTIVE'; })[0] || null;
+  return rows_('USERS').filter(function (u) { return u.email === s.email && u.status === 'ACTIVE' && allowed_(u, s.site); })[0] || null;
 }
 
 /* ---------- คำสั่งจากหน้าเว็บ ---------- */
@@ -418,7 +438,10 @@ var ACTIONS = {
         mail_(email, 'เปิดการยืนยันตัวตน 2 ชั้นแล้ว', 'บัญชีของคุณใช้รหัสจาก Google Authenticator แล้ว ถ้าไม่ใช่คุณ กรุณาแจ้งผู้ดูแลระบบ');
       }
       clear_(key);
-      return ok_({ session: newSession_(email), name: u.first + ' ' + u.last });
+      // บอกเรื่องสิทธิ์หลังยืนยันตัวตนครบแล้วเท่านั้น
+      var site = siteKey_(q.site);
+      if (!allowed_(u, site)) return no_(MSG.denied);
+      return ok_({ session: newSession_(email, site), name: u.first + ' ' + u.last });
     });
   },
   enter: function (q) {
@@ -448,7 +471,7 @@ var ACTIONS = {
   /** ให้หน้าเว็บถามว่าโทเคนนี้ยังใช้ได้และเป็นผู้ดูแลหรือไม่ (ตรวจฝั่งเซิร์ฟเวอร์) */
   whoami: function (q) {
     var u = sessionUser_(q.session);
-    return u ? ok_({ admin: !!u.admin, totp: !!u.totp }) : no_(MSG.session, { auth: false });
+    return u ? ok_({ admin: !!u.admin, totp: !!u.totp, name: (u.first + ' ' + u.last).trim() }) : no_(MSG.session, { auth: false });
   },
   forgot: function (q) {
     var email = emailOf_(q.email);

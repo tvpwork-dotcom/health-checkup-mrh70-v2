@@ -64,6 +64,28 @@ test('ผู้ดูแลตั้งจำนวนครั้งและ�
   assert.throws(() => e.ctx.apiLockPolicy(10, 5), /ไม่มีสิทธิ์/);
   assert.throws(() => e.ctx.apiUserAction('a@test.local', 'unlock'), /ไม่มีสิทธิ์/);
 });
+test('จำกัดเว็บที่สมาชิกใช้ได้: ตรวจตอนล็อกอินและทุกคำขอข้อมูล ค่าเริ่มต้นใช้ได้ทุกเว็บ', () => {
+  const e = ready();
+  const at = (site) => e.call({ action: 'login', email: 'a@test.local', password: who.password, site });
+  assert.deepEqual(e.ctx.apiUsers()[0].sites, ['v2', 'v1', 'province']);
+  const onV2 = at('v2').session, onProvince = at('province').session, noSite = login(e).session;
+  assert.equal(e.call({ action: 'data', session: noSite }).ok, true);
+  e.ctx.apiUserSites('a@test.local', ['province']);
+  assert.equal(e.call({ action: 'data', session: onV2 }).auth, false);
+  assert.equal(e.call({ action: 'data', session: noSite }).auth, false);
+  assert.equal(e.call({ action: 'whoami', session: onV2 }).ok, false);
+  assert.equal(e.call({ action: 'data', session: onProvince }).ok, true);
+  assert.match(at('v2').message, /ไม่ได้รับสิทธิ์/);
+  assert.match(at('toString').message, /ไม่ได้รับสิทธิ์/);
+  assert.equal(at('province').ok, true);
+  assert.equal(e.call({ action: 'login', email: 'a@test.local', password: 'Wrong123456', site: 'v2' }).message, e.call({ action: 'login', email: 'none@test.local', password: 'Wrong123456', site: 'v2' }).message);
+  e.ctx.apiUserSites(['a@test.local'], ['v2', 'v1', 'province']);
+  assert.equal(e.call({ action: 'data', session: onV2 }).ok, true);
+  assert.throws(() => e.ctx.apiUserSites('a@test.local', []));
+  assert.throws(() => e.ctx.apiUserSites('a@test.local', ['x']));
+  e.state.user = 'x@test.local';
+  assert.throws(() => e.ctx.apiUserSites('a@test.local', ['v2']), /ไม่มีสิทธิ์/);
+});
 test('คนนอกเรียกคำสั่งผู้ดูแลไม่ได้', () => {
   const e = ready();
   for (const user of ['', 'x@test.local']) {
@@ -96,6 +118,7 @@ test('ลิงก์ผู้ดูแลแยกตามเว็บ แล�
   assert.throws(() => e.ctx.apiEnter('toString'));
   const member = login(e).session;
   assert.equal(e.call({ action: 'whoami', session: member }).admin, false);
+  assert.match(e.call({ action: 'whoami', session: member }).name, /^สมชาย /);
   const admin = e.call({ action: 'enter', code: e.ctx.apiEnter('v2').split('#admin=')[1] }).session;
   assert.equal(e.call({ action: 'whoami', session: admin }).admin, true);
   assert.equal(e.call({ action: 'whoami', session: 'x' }).ok, false);

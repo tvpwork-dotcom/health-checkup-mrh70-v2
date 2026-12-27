@@ -11,6 +11,7 @@ button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:5px 12px;
 <section><b>ยืนยันตัวตน 2 ชั้น (Google Authenticator):</b> <span id="policy">…</span> <button id="toggle" hidden></button><div>ปุ่มนี้ตั้งให้ทุกคนพร้อมกัน ถ้าต้องการต่างกันเป็นรายคน เลือกในช่อง "การใช้ 2 ชั้น" ทีละคน หรือติ๊กหลายคนแล้วกด "ตั้งให้คนที่เลือก"</div><div>สมาชิกทำมือถือหาย: กด "รีเซ็ต 2 ชั้น" หลังยืนยันว่าเป็นเจ้าของบัญชีจริง</div></section>
 <section><b>ใส่รหัสผิด:</b> <label>ผิดได้ <input id="lockMax" type="number" min="3" max="10"> ครั้ง</label> <label>ต้องรอ <input id="lockMin" type="number" min="3" max="60"> นาที</label> <button id="lockSave" disabled>บันทึก</button><div>ตั้งได้ 3 ถึง 10 ครั้ง และรอ 3 ถึง 60 นาที สมาชิกที่ถูกพักจะมีปุ่ม "ปลดล็อก" ในตารางด้านล่าง</div></section>
 <section id="list"></section>
+<section><b>เว็บที่ใช้ได้:</b> สมาชิกใหม่และสมาชิกเดิมใช้ได้ทุกเว็บจนกว่าจะเอาเครื่องหมายออก มีผลกับหน้าที่ต้องล็อกอินเท่านั้น หน้าที่เปิดสาธารณะใครก็เข้าดูได้</section>
 </main><script>
 var LABEL={PENDING:'รออนุมัติ',ACTIVE:'ใช้งานได้',DISABLED:'ปิดใช้งาน'};
 function el(t,x){var e=document.createElement(t);if(x!==undefined)e.textContent=x;return e}
@@ -22,17 +23,23 @@ function show(users){
   var picks=[],all=el('input');all.type='checkbox';all.setAttribute('aria-label','เลือกทุกคน');h.appendChild(el('th')).appendChild(all);
   var bar=el('div');bar.className='bulk';var count=el('b'),mode=el('select'),apply=el('button','ตั้งให้คนที่เลือก');mode.setAttribute('aria-label','การใช้ 2 ชั้นของคนที่เลือก');
   MODES.forEach(function(m){var o=el('option',m[1]);o.value=m[0];mode.appendChild(o)});
-  [count,mode,apply].forEach(function(x){bar.appendChild(x)});
+  var sitePick=siteBoxes(SITE_LIST.map(function(s){return s[0]}),'คนที่เลือก'),siteApply=el('button','ตั้งเว็บให้คนที่เลือก');
+  [count,mode,apply,sitePick.box,siteApply].forEach(function(x){bar.appendChild(x)});
+  siteApply.onclick=function(){var list=chosen(),sites=sitePick.values();
+    if(!sites.length)return say('เลือกเว็บอย่างน้อยหนึ่งเว็บ (ถ้าต้องการห้ามทุกเว็บ ให้กด "ปิดใช้งาน")');
+    if(!confirm('ตั้งเว็บที่ใช้ได้ของ '+list.length+' คน เป็น '+siteNames(sites)+' ใช่ไหม\n'+list.join('\n')))return;
+    siteApply.disabled=true;google.script.run.withFailureHandler(function(e){siteApply.disabled=false;fail(e)}).withSuccessHandler(load).apiUserSites(list,sites)};
   function chosen(){return picks.filter(function(p){return p.checked}).map(function(p){return p.value})}
-  function refresh(){var n=chosen().length;count.textContent='เลือกแล้ว '+n+' คน';apply.disabled=!n;all.checked=n>0&&n===picks.length;all.indeterminate=n>0&&n<picks.length}
+  function refresh(){var n=chosen().length;count.textContent='เลือกแล้ว '+n+' คน';apply.disabled=!n;siteApply.disabled=!n;all.checked=n>0&&n===picks.length;all.indeterminate=n>0&&n<picks.length}
   all.onchange=function(){picks.forEach(function(p){p.checked=all.checked});refresh()};
   apply.onclick=function(){var list=chosen(),name=mode.options[mode.selectedIndex].text,warn=mode.value==='off'?' (เข้าระบบด้วยรหัสผ่านอย่างเดียว)':'';
     if(!confirm('ตั้ง 2 ชั้นของ '+list.length+' คน เป็น "'+name+'"'+warn+' ใช่ไหม\n'+list.join('\n')))return;
     apply.disabled=true;google.script.run.withFailureHandler(function(e){apply.disabled=false;fail(e)}).withSuccessHandler(load).apiUserTotp(list,mode.value)};
-  ['ชื่อ สกุล','ตำแหน่ง','หน่วยงาน','อีเมล','สถานะ','แอป 2 ชั้น','การใช้ 2 ชั้น (รายคน)','ลงทะเบียนเมื่อ',''].forEach(function(x){h.appendChild(el('th',x))});
+  ['ชื่อ สกุล','ตำแหน่ง','หน่วยงาน','อีเมล','สถานะ','แอป 2 ชั้น','การใช้ 2 ชั้น (รายคน)','เว็บที่ใช้ได้','ลงทะเบียนเมื่อ',''].forEach(function(x){h.appendChild(el('th',x))});
   users.sort(function(a,b){return (a.status!=='PENDING')-(b.status!=='PENDING')}).forEach(function(u){
     var r=t.insertRow(),pick=el('input');pick.type='checkbox';pick.value=u.email;pick.setAttribute('aria-label','เลือก '+u.email);pick.onchange=refresh;picks.push(pick);r.insertCell().appendChild(pick);[u.first+' '+u.last,u.position,u.org,u.email,(LABEL[u.status]||u.status)+(u.blocked?' · ถูกพัก (ใส่ผิดเกินกำหนด)':''),u.totp?'ตั้งแอปแล้ว':'ยังไม่ตั้ง'].forEach(function(x){r.insertCell().textContent=x});
     r.insertCell().appendChild(modeSelect(u));
+    r.insertCell().appendChild(userSites(u));
     r.insertCell().textContent=u.created_at;
     var c=r.insertCell();
     [['unlock','ปลดล็อก','',u.blocked],['approve','อนุมัติ','',u.status!=='ACTIVE'],['disable','ปิดใช้งาน','off',u.status==='ACTIVE'],['reset2fa','รีเซ็ต 2 ชั้น','off',u.totp],['delete','ลบ','del',true]].forEach(function(a){
@@ -45,6 +52,18 @@ function show(users){
   var a=document.getElementById('go');a.hidden=true;
   google.script.run.withFailureHandler(fail).withSuccessHandler(function(url){a.href=url;a.textContent='เปิด '+btn.textContent+' (กดภายใน 2 นาที)';a.hidden=false;
     a.onclick=function(){a.hidden=true};}).apiEnter(btn.getAttribute('data-site'))}});
+var SITE_LIST=[['province','จังหวัด'],['v2','แม่สะเรียง V2'],['v1','แม่สะเรียง V1']];
+function siteNames(keys){return SITE_LIST.filter(function(s){return keys.indexOf(s[0])>=0}).map(function(s){return s[1]}).join(', ')}
+function siteBoxes(on,who){var box=el('span'),list=SITE_LIST.map(function(s){var l=el('label'),c=el('input');c.type='checkbox';c.value=s[0];c.checked=on.indexOf(s[0])>=0;c.setAttribute('aria-label',s[1]+' ของ'+who);l.appendChild(c);l.appendChild(document.createTextNode(s[1]+' '));box.appendChild(l);return c});
+  return {box:box,list:list,values:function(){return list.filter(function(c){return c.checked}).map(function(c){return c.value})}}}
+function userSites(u){var p=siteBoxes(u.sites,u.email);
+  p.list.forEach(function(c){c.onchange=function(){var sites=p.values();
+    function undo(){c.checked=!c.checked}
+    if(!sites.length){undo();return say('ต้องเหลืออย่างน้อยหนึ่งเว็บ (ถ้าต้องการห้ามทุกเว็บ ให้กด "ปิดใช้งาน")')}
+    if(!confirm('ให้ '+u.email+' ใช้ได้: '+siteNames(sites)+' ใช่ไหม')){undo();return}
+    p.list.forEach(function(x){x.disabled=true});
+    google.script.run.withFailureHandler(function(e){p.list.forEach(function(x){x.disabled=false});undo();fail(e)}).withSuccessHandler(load).apiUserSites(u.email,sites)}});
+  return p.box}
 var MODES=[['','ตามค่ารวม'],['on','บังคับ'],['off','ไม่ต้องใช้']];
 function modeSelect(u){
   var s=el('select');s.setAttribute('aria-label','การใช้ 2 ชั้นของ '+u.email);

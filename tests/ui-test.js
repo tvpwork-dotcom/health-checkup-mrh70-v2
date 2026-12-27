@@ -540,10 +540,11 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     await t.page.click('#au button[data-go="close"]');
     assert.equal(await t.page.locator('#au').count(), 0);
     // สมาชิกที่เซิร์ฟเวอร์ยืนยันแล้ว เห็นเนื้อหาแท็บนั้น
-    await t.page.route('https://script.google.com/**', (route) => route.fulfill({ body: JSON.stringify({ ok: true, admin: false }), contentType: 'application/json' }));
+    await t.page.route('https://script.google.com/**', (route) => route.fulfill({ body: JSON.stringify({ ok: true, admin: false, name: 'ทดสอบ <b>สมาชิก</b>' }), contentType: 'application/json' }));
     await t.page.evaluate(() => localStorage.setItem('ms-v2-session', 'member'));
     await t.page.reload();
     await t.page.waitForSelector('#au-out');
+    assert.equal((await t.page.locator('#au-user').innerText()).trim(), 'ทดสอบ <b>สมาชิก</b>');
     await t.page.evaluate(() => { location.hash = 'overview/age'; });
     await t.page.waitForSelector('.ag-kpis');
     assert.equal(await t.page.locator('#tab-login, .tab-off').count(), 0);

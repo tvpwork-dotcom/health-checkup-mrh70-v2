@@ -180,13 +180,18 @@ var MSAuth = (function () {
   readHash();
   addEventListener('hashchange', function () { if (readHash()) { if (resetToken) show('reset'); else location.reload(); } });
 
-  function buttons(admin) {
+  function buttons(admin, name) {
     if (document.getElementById('au-out')) return;
     var bar = document.querySelector(attr('toolbar') || '.toolbar');
     if (!bar) { bar = document.createElement('div'); bar.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:8000;display:flex;gap:8px'; document.body.appendChild(bar); }
     function add(id, icon, text, onClick) {
       var b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'btn btn-soft';
       b.innerHTML = '<i class="fa-solid ' + icon + '"></i> '; b.appendChild(document.createTextNode(text)); b.onclick = onClick; bar.appendChild(b);
+    }
+    if (name) { // ชื่อผู้ที่ล็อกอินอยู่ (จากเซิร์ฟเวอร์) ใส่เป็นข้อความล้วน
+      var who = document.createElement('span'); who.id = 'au-user'; who.title = 'ผู้ใช้ที่เข้าสู่ระบบ';
+      who.style.cssText = 'display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:linear-gradient(90deg,#1D4ED8,#0F766E);color:#fff;font:700 .85rem "Noto Sans Thai",sans-serif;max-width:100%;overflow-wrap:anywhere';
+      who.innerHTML = '<i class="fa-solid fa-circle-user" aria-hidden="true"></i> '; who.appendChild(document.createTextNode(name)); bar.appendChild(who);
     }
     if (!admin) add('au-change', 'fa-key', 'เปลี่ยนรหัสผ่าน', function () { show('change'); });
     add('au-out', 'fa-right-from-bracket', 'ออกจากระบบ', async function () {
@@ -206,7 +211,7 @@ var MSAuth = (function () {
       if (resetToken) await signIn('reset');
       if (!token()) await signIn('login');
       var r = await post({ action: 'data', session: token() });
-      if (r.ok) { close(); buttons(r.admin); return r; }
+      if (r.ok) { close(); buttons(r.admin, r.name); return r; }
       if (r.auth !== false) throw new Error(r.message);
       token('');
     }
@@ -225,7 +230,7 @@ var MSAuth = (function () {
       if (!token()) await signIn('login');
       var r;
       try { r = await post({ action: 'whoami', session: token() }); } catch (e) { await signIn('login', 'ติดต่อระบบสมาชิกไม่ได้ กรุณาลองใหม่'); continue; }
-      if (r.ok) { close(); buttons(r.admin); return; }
+      if (r.ok) { close(); buttons(r.admin, r.name); return; }
       token('');
     }
   }
