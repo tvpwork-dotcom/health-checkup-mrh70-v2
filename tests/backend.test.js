@@ -150,3 +150,25 @@ test('เปลี่ยนรหัสผ่านต้องใช้รห�
   assert.equal(e.call({ action: 'data', session: other }).auth, false);
   assert.equal(login(e, 'Np123456').ok, true);
 });
+
+test('ผู้ดูแลตั้ง 2 ชั้นรายคน และตั้งรวมทุกคนล้างค่ารายคน', () => {
+  const e = ready();
+  const s = login(e).session;
+  assert.throws(() => e.ctx.apiUserTotp('a@test.local', 'x'));
+  e.ctx.apiUserTotp('a@test.local', 'on'); // ค่ารวมให้เลือกเอง แต่คนนี้บังคับ
+  assert.equal(e.call({ action: 'data', session: s }).auth, false);
+  const need = login(e);
+  assert.equal(need.need, 'setup');
+  const s2 = e.call({ action: 'login', email: 'a@test.local', password: who.password, code: codeAt(e, need.secret) });
+  assert.equal(s2.ok, true);
+  assert.equal(e.call({ action: 'totpDisable', session: s2.session, password: who.password, code: codeAt(e, need.secret, 1) }).ok, false);
+  e.ctx.apiUserTotp('a@test.local', 'off'); // ไม่ถามรหัสแม้ตั้งแอปไว้แล้ว
+  assert.equal(login(e).ok, true);
+  e.ctx.apiTotpPolicy(true);
+  assert.equal(e.ctx.apiUsers()[0].mode, '');
+  assert.equal(login(e).need, 'totp');
+  e.ctx.apiUserTotp('a@test.local', 'off'); // ยกเว้นรายคนแม้ค่ารวมบังคับ
+  assert.equal(login(e).ok, true);
+  e.state.user = 'x@test.local';
+  assert.throws(() => e.ctx.apiUserTotp('a@test.local', ''), /ไม่มีสิทธิ์/);
+});

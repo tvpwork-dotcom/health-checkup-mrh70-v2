@@ -22,7 +22,7 @@ function siteUrl_(site) {
   return (s && s.url) || setting_('APP_URL');
 }
 var COLS = {
-  USERS: ['email', 'first', 'last', 'position', 'org', 'status', 'salt', 'hash', 'created_at', 'approved_at', 'reset_hash', 'reset_expires', 'totp', 'totp_pending', 'totp_last'],
+  USERS: ['email', 'first', 'last', 'position', 'org', 'status', 'salt', 'hash', 'created_at', 'approved_at', 'reset_hash', 'reset_expires', 'totp', 'totp_pending', 'totp_last', 'totp_mode'],
   SESSIONS: ['token_hash', 'email', 'expires']
 };
 var SESSION_MS = 12 * 3600000, RESET_MS = 30 * 60000, ROUNDS = 1000;
@@ -83,7 +83,7 @@ function admins_() { return String(props_().getProperty('ADMIN_EMAILS') || '').t
 function apiUsers() {
   requireAdmin_();
   return rows_('USERS').map(function (u) {
-    return { email: u.email, first: u.first, last: u.last, position: u.position, org: u.org, status: u.status, created_at: u.created_at, totp: !!u.totp };
+    return { email: u.email, first: u.first, last: u.last, position: u.position, org: u.org, status: u.status, created_at: u.created_at, totp: !!u.totp, mode: u.totp_mode || '' };
   });
 }
 function apiUserAction(email, action) {
@@ -111,14 +111,33 @@ function apiUserAction(email, action) {
   });
 }
 
+/** ค่ารวมของทุกคน: true = บังคับ, false = ให้เลือกเอง; การตั้งค่ารวมจะล้างค่าที่ตั้งรายคนไว้ */
 function apiTotpPolicy(required) {
   requireAdmin_();
   if (required === undefined || required === null) return totpRequired_();
   return locked_(function () {
     props_().setProperty('REQUIRE_TOTP', required === true ? 'TRUE' : 'FALSE');
+    var users = rows_('USERS');
+    users.forEach(function (u) { u.totp_mode = ''; });
+    write_('USERS', users);
     // บังคับแล้ว: สมาชิกที่ยังไม่เปิดต้องเข้าสู่ระบบใหม่เพื่อตั้งค่า
-    if (required === true) rows_('USERS').forEach(function (u) { if (!u.totp) dropSessions_(u.email); });
+    if (required === true) users.forEach(function (u) { if (!u.totp) dropSessions_(u.email); });
     return totpRequired_();
+  });
+}
+/** ตั้งรายคน: '' = ตามค่ารวม, 'on' = บังคับ, 'off' = ไม่ต้องใช้ (ไม่ถามรหัส 6 หลัก แม้เคยตั้งแอปไว้) */
+function apiUserTotp(email, mode) {
+  requireAdmin_();
+  if (['', 'on', 'off'].indexOf(mode) < 0) throw new Error('คำสั่งไม่ถูกต้อง');
+  return locked_(function () {
+    var users = rows_('USERS');
+    var u = users.filter(function (x) { return x.email === email; })[0];
+    if (!u) throw new Error('ไม่พบผู้ใช้');
+    u.totp_mode = mode;
+    write_('USERS', users);
+    if (needsTotp_(u) && !u.totp) dropSessions_(email);
+    if (mode === 'off') mail_(email, 'ผู้ดูแลปิดการยืนยันตัวตน 2 ชั้นของบัญชีคุณ', 'บัญชีของคุณเข้าสู่ระบบด้วยรหัสผ่านอย่างเดียว ถ้าไม่ได้ขอไว้ กรุณาแจ้งผู้ดูแลระบบ');
+    return true;
   });
 }
 
@@ -180,6 +199,8 @@ function setPassword_(u, password) { u.salt = random_(); u.hash = hash_(password
 var B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', TOTP_STEP = 30;
 function signed_(b) { b &= 255; return b > 127 ? b - 256 : b; }
 function totpRequired_() { return props_().getProperty('REQUIRE_TOTP') === 'TRUE'; }
+/** บัญชีนี้ต้องใช้ 2 ชั้นหรือไม่ (ค่ารายคนมาก่อนค่ารวม) */
+function needsTotp_(u) { return u.totp_mode === 'on' || (u.totp_mode !== 'off' && totpRequired_()); }
 function newSecret_() {
   var h = random_(), out = [];
   var d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, h + random_(), Utilities.Charset.UTF_8);
@@ -329,11 +350,11 @@ var ACTIONS = {
       var u = rows_('USERS').filter(function (x) { return x.email === email; })[0];
       var good = same_(hash_(String(q.password || '').slice(0, 64), u ? u.salt : 'none'), u ? u.hash : '-');
       if (!good || !u || u.status !== 'ACTIVE') { bump_(key, FAIL_SECONDS); return no_(MSG.login); }
-      if (u.totp) {
+      if (u.totp && u.totp_mode !== 'off') {
         if (!q.code) return no_(MSG.needCode, { need: 'totp' });
         if (!checkCode_(u, u.totp, q.code)) { bump_(key, FAIL_SECONDS); return no_(MSG.badCode, { need: 'totp' }); }
         write_('USERS', saveUser_(u));
-      } else if (totpRequired_()) {
+      } else if (needsTotp_(u)) {
         var setup = pendingSetup_(u);
         if (!q.code || !checkCode_(u, u.totp_pending, q.code)) {
           if (q.code) bump_(key, FAIL_SECONDS);
@@ -426,7 +447,7 @@ var ACTIONS = {
   },
   totpDisable: function (q) {
     return secured_(q, function (u, key) {
-      if (totpRequired_()) return no_('ผู้ดูแลกำหนดให้ใช้การยืนยันตัวตน 2 ชั้น ปิดเองไม่ได้');
+      if (needsTotp_(u)) return no_('ผู้ดูแลกำหนดให้ใช้การยืนยันตัวตน 2 ชั้น ปิดเองไม่ได้');
       if (!u.totp || !checkCode_(u, u.totp, q.code)) { bump_(key, FAIL_SECONDS); return no_(MSG.badCode); }
       clearTotp_(u);
       mail_(u.email, 'ปิดการยืนยันตัวตน 2 ชั้นแล้ว', 'บัญชีของคุณไม่ใช้รหัส 6 หลักแล้ว ถ้าไม่ใช่คุณ กรุณาเปลี่ยนรหัสผ่านและแจ้งผู้ดูแลระบบ');
