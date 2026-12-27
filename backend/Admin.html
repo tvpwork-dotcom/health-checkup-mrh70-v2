@@ -5,10 +5,11 @@ body{margin:0;background:#F0F4F8;color:#1E293B;font:15px/1.5 "Noto Sans Thai",sa
 header{background:linear-gradient(135deg,#fff,#EFF6FF);border:1px solid #DBEAFE;border-left:5px solid #3B82F6;border-radius:12px;padding:14px 18px}h1{margin:0;color:#3B82F6;font-size:1.2rem}
 section{background:#fff;border:1px solid #E2E8F0;border-top:4px solid #14B8A6;border-radius:12px;padding:14px;margin-top:12px;overflow:auto}
 table{width:100%;border-collapse:collapse;font-size:.86rem}th,td{border-bottom:1px solid #EEF2F7;padding:6px 8px;text-align:left;white-space:nowrap}
-button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:5px 12px;margin-right:6px;color:#fff;background:#2563EB;cursor:pointer}button.off{background:#EA580C}button.del{background:#DC2626}button:disabled{opacity:.45;cursor:default}.bulk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}select{font:inherit;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:5px 12px;margin-right:6px;color:#fff;background:#2563EB;cursor:pointer}button.off{background:#EA580C}button.del{background:#DC2626}button:disabled{opacity:.45;cursor:default}.bulk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}input[type=number]{font:inherit;width:4.5em;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px}select{font:inherit;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px}
 </style></head><body><main>
 <header><h1>สมาชิก Dashboard แม่สะเรียง Version2</h1><div id="msg">กำลังโหลด…</div><div style="margin-top:8px"><span>เข้าดูในฐานะผู้ดูแล (ดูได้แม้ปิดปรับปรุง):</span> <button data-site="v2">แม่สะเรียง Version2</button><button data-site="v1">แม่สะเรียง Version1</button><button data-site="province">จังหวัดแม่ฮ่องสอน</button> <a id="go" target="_top" hidden></a></div></header>
 <section><b>ยืนยันตัวตน 2 ชั้น (Google Authenticator):</b> <span id="policy">…</span> <button id="toggle" hidden></button><div>ปุ่มนี้ตั้งให้ทุกคนพร้อมกัน ถ้าต้องการต่างกันเป็นรายคน เลือกในช่อง "การใช้ 2 ชั้น" ทีละคน หรือติ๊กหลายคนแล้วกด "ตั้งให้คนที่เลือก"</div><div>สมาชิกทำมือถือหาย: กด "รีเซ็ต 2 ชั้น" หลังยืนยันว่าเป็นเจ้าของบัญชีจริง</div></section>
+<section><b>ใส่รหัสผิด:</b> <label>ผิดได้ <input id="lockMax" type="number" min="3" max="10"> ครั้ง</label> <label>ต้องรอ <input id="lockMin" type="number" min="3" max="60"> นาที</label> <button id="lockSave" disabled>บันทึก</button><div>ตั้งได้ 3 ถึง 10 ครั้ง และรอ 3 ถึง 60 นาที สมาชิกที่ถูกพักจะมีปุ่ม "ปลดล็อก" ในตารางด้านล่าง</div></section>
 <section id="list"></section>
 </main><script>
 var LABEL={PENDING:'รออนุมัติ',ACTIVE:'ใช้งานได้',DISABLED:'ปิดใช้งาน'};
@@ -30,11 +31,11 @@ function show(users){
     apply.disabled=true;google.script.run.withFailureHandler(function(e){apply.disabled=false;fail(e)}).withSuccessHandler(load).apiUserTotp(list,mode.value)};
   ['ชื่อ สกุล','ตำแหน่ง','หน่วยงาน','อีเมล','สถานะ','แอป 2 ชั้น','การใช้ 2 ชั้น (รายคน)','ลงทะเบียนเมื่อ',''].forEach(function(x){h.appendChild(el('th',x))});
   users.sort(function(a,b){return (a.status!=='PENDING')-(b.status!=='PENDING')}).forEach(function(u){
-    var r=t.insertRow(),pick=el('input');pick.type='checkbox';pick.value=u.email;pick.setAttribute('aria-label','เลือก '+u.email);pick.onchange=refresh;picks.push(pick);r.insertCell().appendChild(pick);[u.first+' '+u.last,u.position,u.org,u.email,LABEL[u.status]||u.status,u.totp?'ตั้งแอปแล้ว':'ยังไม่ตั้ง'].forEach(function(x){r.insertCell().textContent=x});
+    var r=t.insertRow(),pick=el('input');pick.type='checkbox';pick.value=u.email;pick.setAttribute('aria-label','เลือก '+u.email);pick.onchange=refresh;picks.push(pick);r.insertCell().appendChild(pick);[u.first+' '+u.last,u.position,u.org,u.email,(LABEL[u.status]||u.status)+(u.blocked?' · ถูกพัก (ใส่ผิดเกินกำหนด)':''),u.totp?'ตั้งแอปแล้ว':'ยังไม่ตั้ง'].forEach(function(x){r.insertCell().textContent=x});
     r.insertCell().appendChild(modeSelect(u));
     r.insertCell().textContent=u.created_at;
     var c=r.insertCell();
-    [['approve','อนุมัติ','',u.status!=='ACTIVE'],['disable','ปิดใช้งาน','off',u.status==='ACTIVE'],['reset2fa','รีเซ็ต 2 ชั้น','off',u.totp],['delete','ลบ','del',true]].forEach(function(a){
+    [['unlock','ปลดล็อก','',u.blocked],['approve','อนุมัติ','',u.status!=='ACTIVE'],['disable','ปิดใช้งาน','off',u.status==='ACTIVE'],['reset2fa','รีเซ็ต 2 ชั้น','off',u.totp],['delete','ลบ','del',true]].forEach(function(a){
       if(!a[3])return;var b=el('button',a[1]);b.className=a[2];
       b.onclick=function(){if(!confirm(a[1]+' '+u.email+' ใช่ไหม'))return;b.disabled=true;google.script.run.withFailureHandler(fail).withSuccessHandler(load).apiUserAction(u.email,a[0])};c.appendChild(b)})});
   if(users.length){box.appendChild(bar);refresh()}
@@ -57,6 +58,10 @@ function policy(required){
   document.getElementById('policy').textContent=required?'บังคับสมาชิกทุกคน':'สมาชิกเลือกเปิดเอง';
   var b=document.getElementById('toggle');b.hidden=false;b.disabled=false;b.textContent=required?'เปลี่ยนเป็นให้เลือกเอง':'บังคับทุกคน';
   b.onclick=function(){if(!confirm(b.textContent+' ใช่ไหม (ค่าที่ตั้งรายคนไว้จะกลับเป็น "ตามค่ารวม")'))return;b.disabled=true;google.script.run.withFailureHandler(fail).withSuccessHandler(function(v){policy(v);load()}).apiTotpPolicy(!required)}}
+function lockShow(p){document.getElementById('lockMax').value=p.max;document.getElementById('lockMin').value=p.minutes;document.getElementById('lockSave').disabled=false}
+document.getElementById('lockSave').onclick=function(){var b=this;b.disabled=true;
+  google.script.run.withFailureHandler(function(e){b.disabled=false;fail(e)}).withSuccessHandler(function(p){lockShow(p);load()}).apiLockPolicy(Number(document.getElementById('lockMax').value),Number(document.getElementById('lockMin').value))};
+google.script.run.withFailureHandler(fail).withSuccessHandler(lockShow).apiLockPolicy();
 google.script.run.withFailureHandler(fail).withSuccessHandler(policy).apiTotpPolicy();
 load();
 </script></body></html>

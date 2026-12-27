@@ -47,6 +47,23 @@ test('ข้อมูลจากชีตส่วนตัวแทนไฟ�
   e.state.user = 'x@test.local';
   assert.throws(() => e.ctx.importTarget());
 });
+test('ผู้ดูแลตั้งจำนวนครั้งและเวลารอได้ในช่วงที่กำหนด และปลดล็อกรายคนได้', () => {
+  const e = ready();
+  assert.deepEqual(e.ctx.apiLockPolicy(), { max: 5, minutes: 3 });
+  [[2, 15], [11, 15], [5, 2], [5, 61], [3.5, 15], ['5', 15]].forEach(([m, t]) => assert.throws(() => e.ctx.apiLockPolicy(m, t)));
+  e.ctx.apiLockPolicy(3, 30);
+  for (let i = 0; i < 3; i++) login(e, 'Wrong123456');
+  assert.match(login(e).message, /รอ 30 นาที/);
+  assert.equal(e.ctx.apiUsers()[0].blocked, true);
+  e.ctx.apiUserAction('a@test.local', 'unlock');
+  assert.equal(e.ctx.apiUsers()[0].blocked, false);
+  assert.equal(login(e).ok, true);
+  e.state.props.LOCK_MAX = '999';
+  assert.equal(e.ctx.apiLockPolicy().max, 5);
+  e.state.user = 'x@test.local';
+  assert.throws(() => e.ctx.apiLockPolicy(10, 5), /ไม่มีสิทธิ์/);
+  assert.throws(() => e.ctx.apiUserAction('a@test.local', 'unlock'), /ไม่มีสิทธิ์/);
+});
 test('คนนอกเรียกคำสั่งผู้ดูแลไม่ได้', () => {
   const e = ready();
   for (const user of ['', 'x@test.local']) {

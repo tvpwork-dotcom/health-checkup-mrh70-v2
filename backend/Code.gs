@@ -26,10 +26,11 @@ var COLS = {
   SESSIONS: ['token_hash', 'email', 'expires']
 };
 var SESSION_MS = 12 * 3600000, RESET_MS = 30 * 60000, ROUNDS = 1000;
-var MAX_FAILS = 5, FAIL_SECONDS = 900, MAX_PENDING = 200, REGISTER_PER_HOUR = 30, RESET_PER_HOUR = 3, MAIL_PER_DAY = 60;
+/* ใส่ผิดได้กี่ครั้งและต้องรอกี่นาที ผู้ดูแลปรับได้ในช่วงนี้เท่านั้น (ปิดการป้องกันไม่ได้) */
+var LOCK_MAX = { def: 5, min: 3, max: 10 }, LOCK_MINUTES = { def: 3, min: 3, max: 60 };
+var MAX_PENDING = 200, REGISTER_PER_HOUR = 30, RESET_PER_HOUR = 3, MAIL_PER_DAY = 60;
 var MSG = {
   login: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง หรือบัญชียังไม่ได้รับอนุมัติ',
-  locked: 'ลองผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่',
   registered: 'รับคำขอแล้ว เมื่อผู้ดูแลอนุมัติ ระบบจะแจ้งทางอีเมล',
   forgot: 'ถ้าอีเมลนี้มีบัญชีที่ใช้งานได้ ระบบส่งลิงก์ตั้งรหัสผ่านใหม่ให้แล้ว ลิงก์ใช้ได้ 30 นาที',
   badReset: 'ลิงก์ตั้งรหัสผ่านใช้ไม่ได้หรือหมดอายุ กรุณาขอลิงก์ใหม่',
@@ -83,17 +84,18 @@ function admins_() { return String(props_().getProperty('ADMIN_EMAILS') || '').t
 function apiUsers() {
   requireAdmin_();
   return rows_('USERS').map(function (u) {
-    return { email: u.email, first: u.first, last: u.last, position: u.position, org: u.org, status: u.status, created_at: u.created_at, totp: !!u.totp, mode: u.totp_mode || '' };
+    return { blocked: count_('fail:' + sha_(u.email)) >= lockPolicy_().max, email: u.email, first: u.first, last: u.last, position: u.position, org: u.org, status: u.status, created_at: u.created_at, totp: !!u.totp, mode: u.totp_mode || '' };
   });
 }
 function apiUserAction(email, action) {
   requireAdmin_();
-  if (['approve', 'disable', 'delete', 'reset2fa'].indexOf(action) < 0) throw new Error('คำสั่งไม่ถูกต้อง');
+  if (['approve', 'disable', 'delete', 'reset2fa', 'unlock'].indexOf(action) < 0) throw new Error('คำสั่งไม่ถูกต้อง');
   return locked_(function () {
     var users = rows_('USERS');
     var u = users.filter(function (x) { return x.email === email; })[0];
     if (!u) throw new Error('ไม่พบผู้ใช้');
     var approving = action === 'approve' && u.status !== 'ACTIVE';
+    if (action === 'unlock') { clear_('fail:' + sha_(email)); return true; }
     if (action === 'reset2fa') {
       clearTotp_(u);
       write_('USERS', users);
@@ -111,6 +113,18 @@ function apiUserAction(email, action) {
   });
 }
 
+/** จำนวนครั้งที่ใส่ผิดได้และเวลารอ (นาที): ไม่ส่งค่า = อ่านค่าปัจจุบัน */
+function apiLockPolicy(max, minutes) {
+  requireAdmin_();
+  if (max !== undefined && max !== null) {
+    [[max, LOCK_MAX], [minutes, LOCK_MINUTES]].forEach(function (p) {
+      if (typeof p[0] !== 'number' || p[0] % 1 !== 0 || p[0] < p[1].min || p[0] > p[1].max) throw new Error('ค่าต้องเป็นจำนวนเต็ม ' + p[1].min + ' ถึง ' + p[1].max);
+    });
+    props_().setProperty('LOCK_MAX', String(max));
+    props_().setProperty('LOCK_MINUTES', String(minutes));
+  }
+  return lockPolicy_();
+}
 /** ค่ารวมของทุกคน: true = บังคับ, false = ให้เลือกเอง; การตั้งค่ารวมจะล้างค่าที่ตั้งรายคนไว้ */
 function apiTotpPolicy(required) {
   requireAdmin_();
@@ -272,6 +286,14 @@ function count_(key) { return Number(CacheService.getScriptCache().get(key) || 0
 function bump_(key, seconds) { var n = count_(key) + 1; CacheService.getScriptCache().put(key, String(n), seconds); return n; }
 function clear_(key) { CacheService.getScriptCache().remove(key); }
 
+function lockValue_(name, range) {
+  var n = Number(props_().getProperty(name));
+  return n % 1 === 0 && n >= range.min && n <= range.max ? n : range.def;
+}
+function lockPolicy_() { return { max: lockValue_('LOCK_MAX', LOCK_MAX), minutes: lockValue_('LOCK_MINUTES', LOCK_MINUTES) }; }
+function fail_(key) { return bump_(key, lockPolicy_().minutes * 60); }
+function lockedMessage_() { return 'ลองผิดหลายครั้ง กรุณารอ ' + lockPolicy_().minutes + ' นาทีแล้วลองใหม่'; }
+
 /* ---------- อีเมล ---------- */
 function mail_(to, subject, body) {
   var day = 'MAIL_' + stamp_().slice(0, 10), sent = Number(props_().getProperty(day) || 0);
@@ -317,10 +339,10 @@ function secured_(q, fn, skipPassword) {
   if (!me) return no_(MSG.session, { auth: false });
   if (me.admin) return no_('บัญชีผู้ดูแลเข้าด้วย Gmail ไม่ต้องตั้งค่านี้');
   var key = 'fail:' + sha_(me.email);
-  if (count_(key) >= MAX_FAILS) return no_(MSG.locked);
+  if (count_(key) >= lockPolicy_().max) return no_(lockedMessage_());
   return locked_(function () {
     var u = rows_('USERS').filter(function (x) { return x.email === me.email; })[0];
-    if (!skipPassword && !same_(hash_(String(q.password || '').slice(0, 64), u.salt), u.hash)) { bump_(key, FAIL_SECONDS); return no_('รหัสผ่านไม่ถูกต้อง'); }
+    if (!skipPassword && !same_(hash_(String(q.password || '').slice(0, 64), u.salt), u.hash)) { fail_(key); return no_('รหัสผ่านไม่ถูกต้อง'); }
     var out = fn(u, key);
     write_('USERS', saveUser_(u));
     return out;
@@ -375,19 +397,19 @@ var ACTIONS = {
   },
   login: function (q) {
     var email = emailOf_(q.email), key = 'fail:' + sha_(email);
-    if (count_(key) >= MAX_FAILS) return no_(MSG.locked);
+    if (count_(key) >= lockPolicy_().max) return no_(lockedMessage_());
     return locked_(function () {
       var u = rows_('USERS').filter(function (x) { return x.email === email; })[0];
       var good = same_(hash_(String(q.password || '').slice(0, 64), u ? u.salt : 'none'), u ? u.hash : '-');
-      if (!good || !u || u.status !== 'ACTIVE') { bump_(key, FAIL_SECONDS); return no_(MSG.login); }
+      if (!good || !u || u.status !== 'ACTIVE') { fail_(key); return no_(MSG.login); }
       if (u.totp && u.totp_mode !== 'off') {
         if (!q.code) return no_(MSG.needCode, { need: 'totp' });
-        if (!checkCode_(u, u.totp, q.code)) { bump_(key, FAIL_SECONDS); return no_(MSG.badCode, { need: 'totp' }); }
+        if (!checkCode_(u, u.totp, q.code)) { fail_(key); return no_(MSG.badCode, { need: 'totp' }); }
         write_('USERS', saveUser_(u));
       } else if (needsTotp_(u)) {
         var setup = pendingSetup_(u);
         if (!q.code || !checkCode_(u, u.totp_pending, q.code)) {
-          if (q.code) bump_(key, FAIL_SECONDS);
+          if (q.code) fail_(key);
           write_('USERS', saveUser_(u));
           return no_(q.code ? MSG.badCode : MSG.needSetup, { need: 'setup', secret: setup.secret, uri: setup.uri });
         }
@@ -469,7 +491,7 @@ var ACTIONS = {
   totpEnable: function (q) {
     return secured_(q, function (u, key) {
       if (u.totp || !u.totp_pending) return no_('กรุณาเริ่มตั้งค่าใหม่');
-      if (!checkCode_(u, u.totp_pending, q.code)) { bump_(key, FAIL_SECONDS); return no_(MSG.badCode); }
+      if (!checkCode_(u, u.totp_pending, q.code)) { fail_(key); return no_(MSG.badCode); }
       enable_(u);
       dropSessions_(u.email, sha_(q.session));
       mail_(u.email, 'เปิดการยืนยันตัวตน 2 ชั้นแล้ว', 'บัญชีของคุณใช้รหัสจาก Google Authenticator แล้ว ถ้าไม่ใช่คุณ กรุณาแจ้งผู้ดูแลระบบ');
@@ -479,7 +501,7 @@ var ACTIONS = {
   totpDisable: function (q) {
     return secured_(q, function (u, key) {
       if (needsTotp_(u)) return no_('ผู้ดูแลกำหนดให้ใช้การยืนยันตัวตน 2 ชั้น ปิดเองไม่ได้');
-      if (!u.totp || !checkCode_(u, u.totp, q.code)) { bump_(key, FAIL_SECONDS); return no_(MSG.badCode); }
+      if (!u.totp || !checkCode_(u, u.totp, q.code)) { fail_(key); return no_(MSG.badCode); }
       clearTotp_(u);
       mail_(u.email, 'ปิดการยืนยันตัวตน 2 ชั้นแล้ว', 'บัญชีของคุณไม่ใช้รหัส 6 หลักแล้ว ถ้าไม่ใช่คุณ กรุณาเปลี่ยนรหัสผ่านและแจ้งผู้ดูแลระบบ');
       return ok_({ message: 'ปิดการยืนยันตัวตน 2 ชั้นแล้ว' });
@@ -491,11 +513,11 @@ var ACTIONS = {
     if (me.admin) return no_('บัญชีผู้ดูแลเข้าด้วย Gmail ไม่มีรหัสผ่านให้เปลี่ยน');
     if (!goodPassword_(q.password)) return no_(MSG.policy);
     var key = 'fail:' + sha_(me.email);
-    if (count_(key) >= MAX_FAILS) return no_(MSG.locked);
+    if (count_(key) >= lockPolicy_().max) return no_(lockedMessage_());
     return locked_(function () {
       var users = rows_('USERS');
       var u = users.filter(function (x) { return x.email === me.email; })[0];
-      if (!same_(hash_(String(q.oldPassword || '').slice(0, 64), u.salt), u.hash)) { bump_(key, FAIL_SECONDS); return no_('รหัสผ่านเดิมไม่ถูกต้อง'); }
+      if (!same_(hash_(String(q.oldPassword || '').slice(0, 64), u.salt), u.hash)) { fail_(key); return no_('รหัสผ่านเดิมไม่ถูกต้อง'); }
       setPassword_(u, q.password); u.reset_hash = ''; u.reset_expires = '';
       write_('USERS', users);
       dropSessions_(u.email, sha_(q.session));
