@@ -5,10 +5,10 @@ body{margin:0;background:#F0F4F8;color:#1E293B;font:15px/1.5 "Noto Sans Thai",sa
 header{background:linear-gradient(135deg,#fff,#EFF6FF);border:1px solid #DBEAFE;border-left:5px solid #3B82F6;border-radius:12px;padding:14px 18px}h1{margin:0;color:#3B82F6;font-size:1.2rem}
 section{background:#fff;border:1px solid #E2E8F0;border-top:4px solid #14B8A6;border-radius:12px;padding:14px;margin-top:12px;overflow:auto}
 table{width:100%;border-collapse:collapse;font-size:.86rem}th,td{border-bottom:1px solid #EEF2F7;padding:6px 8px;text-align:left;white-space:nowrap}
-button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:5px 12px;margin-right:6px;color:#fff;background:#2563EB;cursor:pointer}button.off{background:#EA580C}button.del{background:#DC2626}select{font:inherit;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px}
+button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:5px 12px;margin-right:6px;color:#fff;background:#2563EB;cursor:pointer}button.off{background:#EA580C}button.del{background:#DC2626}button:disabled{opacity:.45;cursor:default}.bulk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}select{font:inherit;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px}
 </style></head><body><main>
 <header><h1>สมาชิก Dashboard แม่สะเรียง Version2</h1><div id="msg">กำลังโหลด…</div><div style="margin-top:8px"><span>เข้าดูในฐานะผู้ดูแล (ดูได้แม้ปิดปรับปรุง):</span> <button data-site="v2">แม่สะเรียง Version2</button><button data-site="v1">แม่สะเรียง Version1</button><button data-site="province">จังหวัดแม่ฮ่องสอน</button> <a id="go" target="_top" hidden></a></div></header>
-<section><b>ยืนยันตัวตน 2 ชั้น (Google Authenticator):</b> <span id="policy">…</span> <button id="toggle" hidden></button><div>ปุ่มนี้ตั้งให้ทุกคนพร้อมกัน ถ้าต้องการต่างกันเป็นรายคน เลือกในช่อง "การใช้ 2 ชั้น" ของตารางด้านล่าง</div><div>สมาชิกทำมือถือหาย: กด "รีเซ็ต 2 ชั้น" หลังยืนยันว่าเป็นเจ้าของบัญชีจริง</div></section>
+<section><b>ยืนยันตัวตน 2 ชั้น (Google Authenticator):</b> <span id="policy">…</span> <button id="toggle" hidden></button><div>ปุ่มนี้ตั้งให้ทุกคนพร้อมกัน ถ้าต้องการต่างกันเป็นรายคน เลือกในช่อง "การใช้ 2 ชั้น" ทีละคน หรือติ๊กหลายคนแล้วกด "ตั้งให้คนที่เลือก"</div><div>สมาชิกทำมือถือหาย: กด "รีเซ็ต 2 ชั้น" หลังยืนยันว่าเป็นเจ้าของบัญชีจริง</div></section>
 <section id="list"></section>
 </main><script>
 var LABEL={PENDING:'รออนุมัติ',ACTIVE:'ใช้งานได้',DISABLED:'ปิดใช้งาน'};
@@ -18,15 +18,26 @@ function fail(e){say('ไม่สำเร็จ: '+e.message)}
 function load(){google.script.run.withFailureHandler(fail).withSuccessHandler(show).apiUsers()}
 function show(users){
   var box=document.getElementById('list'),t=el('table'),h=t.insertRow();box.textContent='';
+  var picks=[],all=el('input');all.type='checkbox';all.setAttribute('aria-label','เลือกทุกคน');h.appendChild(el('th')).appendChild(all);
+  var bar=el('div');bar.className='bulk';var count=el('b'),mode=el('select'),apply=el('button','ตั้งให้คนที่เลือก');mode.setAttribute('aria-label','การใช้ 2 ชั้นของคนที่เลือก');
+  MODES.forEach(function(m){var o=el('option',m[1]);o.value=m[0];mode.appendChild(o)});
+  [count,mode,apply].forEach(function(x){bar.appendChild(x)});
+  function chosen(){return picks.filter(function(p){return p.checked}).map(function(p){return p.value})}
+  function refresh(){var n=chosen().length;count.textContent='เลือกแล้ว '+n+' คน';apply.disabled=!n;all.checked=n>0&&n===picks.length;all.indeterminate=n>0&&n<picks.length}
+  all.onchange=function(){picks.forEach(function(p){p.checked=all.checked});refresh()};
+  apply.onclick=function(){var list=chosen(),name=mode.options[mode.selectedIndex].text,warn=mode.value==='off'?' (เข้าระบบด้วยรหัสผ่านอย่างเดียว)':'';
+    if(!confirm('ตั้ง 2 ชั้นของ '+list.length+' คน เป็น "'+name+'"'+warn+' ใช่ไหม\n'+list.join('\n')))return;
+    apply.disabled=true;google.script.run.withFailureHandler(function(e){apply.disabled=false;fail(e)}).withSuccessHandler(load).apiUserTotp(list,mode.value)};
   ['ชื่อ สกุล','ตำแหน่ง','หน่วยงาน','อีเมล','สถานะ','แอป 2 ชั้น','การใช้ 2 ชั้น (รายคน)','ลงทะเบียนเมื่อ',''].forEach(function(x){h.appendChild(el('th',x))});
   users.sort(function(a,b){return (a.status!=='PENDING')-(b.status!=='PENDING')}).forEach(function(u){
-    var r=t.insertRow();[u.first+' '+u.last,u.position,u.org,u.email,LABEL[u.status]||u.status,u.totp?'ตั้งแอปแล้ว':'ยังไม่ตั้ง'].forEach(function(x){r.insertCell().textContent=x});
+    var r=t.insertRow(),pick=el('input');pick.type='checkbox';pick.value=u.email;pick.setAttribute('aria-label','เลือก '+u.email);pick.onchange=refresh;picks.push(pick);r.insertCell().appendChild(pick);[u.first+' '+u.last,u.position,u.org,u.email,LABEL[u.status]||u.status,u.totp?'ตั้งแอปแล้ว':'ยังไม่ตั้ง'].forEach(function(x){r.insertCell().textContent=x});
     r.insertCell().appendChild(modeSelect(u));
     r.insertCell().textContent=u.created_at;
     var c=r.insertCell();
     [['approve','อนุมัติ','',u.status!=='ACTIVE'],['disable','ปิดใช้งาน','off',u.status==='ACTIVE'],['reset2fa','รีเซ็ต 2 ชั้น','off',u.totp],['delete','ลบ','del',true]].forEach(function(a){
       if(!a[3])return;var b=el('button',a[1]);b.className=a[2];
       b.onclick=function(){if(!confirm(a[1]+' '+u.email+' ใช่ไหม'))return;b.disabled=true;google.script.run.withFailureHandler(fail).withSuccessHandler(load).apiUserAction(u.email,a[0])};c.appendChild(b)})});
+  if(users.length){box.appendChild(bar);refresh()}
   box.appendChild(users.length?t:el('p','ยังไม่มีผู้ลงทะเบียน'));
   say('รออนุมัติ '+users.filter(function(u){return u.status==='PENDING'}).length+' คน จากทั้งหมด '+users.length+' คน')}
 [].forEach.call(document.querySelectorAll('button[data-site]'),function(btn){btn.onclick=function(){

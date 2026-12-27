@@ -172,3 +172,18 @@ test('ผู้ดูแลตั้ง 2 ชั้นรายคน และ�
   e.state.user = 'x@test.local';
   assert.throws(() => e.ctx.apiUserTotp('a@test.local', ''), /ไม่มีสิทธิ์/);
 });
+
+test('ผู้ดูแลตั้ง 2 ชั้นทีละหลายคน: เปลี่ยนเฉพาะคนที่เลือก อีเมลผิดไม่เปลี่ยนใครเลย', () => {
+  const e = ready();
+  ['b@test.local', 'c@test.local'].forEach((email) => { e.call({ action: 'register', ...who, email }); e.ctx.apiUserAction(email, 'approve'); });
+  const modes = () => e.ctx.apiUsers().map((u) => u.mode);
+  const before = e.state.mails.length;
+  assert.equal(e.ctx.apiUserTotp(['a@test.local', 'c@test.local'], 'off'), 2);
+  assert.deepEqual(modes(), ['off', '', 'off']);
+  assert.equal(e.state.mails.length, before + 2);
+  assert.throws(() => e.ctx.apiUserTotp(['b@test.local', 'none@test.local'], 'on'), /ไม่พบผู้ใช้/);
+  assert.throws(() => e.ctx.apiUserTotp([], 'on'), /ไม่พบผู้ใช้/);
+  assert.deepEqual(modes(), ['off', '', 'off']);
+  e.state.user = 'x@test.local';
+  assert.throws(() => e.ctx.apiUserTotp(['a@test.local'], ''), /ไม่มีสิทธิ์/);
+});

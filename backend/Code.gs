@@ -126,18 +126,22 @@ function apiTotpPolicy(required) {
   });
 }
 /** ตั้งรายคน: '' = ตามค่ารวม, 'on' = บังคับ, 'off' = ไม่ต้องใช้ (ไม่ถามรหัส 6 หลัก แม้เคยตั้งแอปไว้) */
-function apiUserTotp(email, mode) {
+function apiUserTotp(emails, mode) { // อีเมลเดียวหรือหลายคนพร้อมกัน
   requireAdmin_();
   if (['', 'on', 'off'].indexOf(mode) < 0) throw new Error('คำสั่งไม่ถูกต้อง');
   return locked_(function () {
     var users = rows_('USERS');
-    var u = users.filter(function (x) { return x.email === email; })[0];
-    if (!u) throw new Error('ไม่พบผู้ใช้');
-    u.totp_mode = mode;
+    var wanted = [].concat(emails);
+    var picked = users.filter(function (x) { return wanted.indexOf(x.email) >= 0; });
+    if (!wanted.length || picked.length !== wanted.length) throw new Error('ไม่พบผู้ใช้');
+    var changed = picked.filter(function (u) { return u.totp_mode !== mode; });
+    picked.forEach(function (u) { u.totp_mode = mode; });
     write_('USERS', users);
-    if (needsTotp_(u) && !u.totp) dropSessions_(email);
-    if (mode === 'off') mail_(email, 'ผู้ดูแลปิดการยืนยันตัวตน 2 ชั้นของบัญชีคุณ', 'บัญชีของคุณเข้าสู่ระบบด้วยรหัสผ่านอย่างเดียว ถ้าไม่ได้ขอไว้ กรุณาแจ้งผู้ดูแลระบบ');
-    return true;
+    changed.forEach(function (u) {
+      if (needsTotp_(u) && !u.totp) dropSessions_(u.email);
+      if (mode === 'off') mail_(u.email, 'ผู้ดูแลปิดการยืนยันตัวตน 2 ชั้นของบัญชีคุณ', 'บัญชีของคุณเข้าสู่ระบบด้วยรหัสผ่านอย่างเดียว ถ้าไม่ได้ขอไว้ กรุณาแจ้งผู้ดูแลระบบ');
+    });
+    return picked.length;
   });
 }
 
