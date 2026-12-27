@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.39.0'
+  version: '1.41.0'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -207,8 +207,8 @@ function notes(el, data, f, extra) {
     .concat(missing, extra || []));
 }
 /* ---------- กราฟสีสัน ---------- */
-var VIVID = ['#7BA7F7', '#5CC8BA', '#A996F0', '#F28FB8', '#F6C667', '#74CE9E', '#F28B8B', '#76C7EE', '#9FB0F5', '#A8D77A', '#D9A0EC', '#F7B98A']; // พาสเทลชุดเดียวกับเว็บจังหวัด
-var BASE_COLOR = '#F7A072';
+var VIVID = ['#2563EB', '#F97316', '#10B981', '#E11D74', '#8B5CF6', '#06B6D4', '#EAB308', '#DC2626', '#4F46E5', '#65A30D', '#C026D3', '#0D9488']; // สีสดชุดเดียวกับเว็บจังหวัด
+var BASE_COLOR = '#F97316';
 /** กราฟของแม่แบบ แล้วแต่งสี: แท่งชุดเดียวใช้สีต่างกันทุกแท่ง ถ้าแกนเป็นอำเภอ แม่สะเรียงเป็นสีส้มเข้มมีขอบ อำเภออื่นสีอ่อน */
 function analysisOf(o) {
   var lines = [];
@@ -244,25 +244,20 @@ function shaded(colors) {
     var i = ctx.dataIndex, hex = Array.isArray(colors) ? colors[(i || 0) % colors.length] : colors, area = ctx.chart.chartArea;
     if (!area || i === undefined || !/^#[0-9a-f]{6}$/i.test(hex)) return hex;
     var g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
-    g.addColorStop(0, hex); g.addColorStop(1, hex + 'D9');
+    g.addColorStop(0, hex); g.addColorStop(1, hex + 'E6');
     return g;
   };
 }
-/** กราฟเป้าหมายเทียบผลงาน: แท่งเป้าหมายกว้างสีอ่อนอยู่หลัง แท่งผลงานสีเข้มซ้อนหน้า พร้อมร้อยละ */
+/** กราฟเป้าหมายเทียบผลงาน: แท่งคู่สีสดตัดกันชัด (เป้าหมาย น้ำเงิน / ผลงาน ส้ม) ป้ายผลงานมีร้อยละ */
 function targetStyle(c) {
   if (!c) return;
   var goal = c.data.datasets[0], done = c.data.datasets[1];
-  var roomy = function (ctx) { return ctx.chart.width > 600 && has(ctx.dataset.data[ctx.dataIndex]); }; // จอแคบดูค่าจากตารางและอันดับด้านล่าง
-  Object.assign(goal, { backgroundColor: '#DBEAFE', borderColor: '#93C5FD', borderWidth: 1.5, grouped: false, order: 2, barPercentage: .95,
-    datalabels: { display: roomy, anchor: 'end', align: 'top', color: '#475569', offset: function (ctx) { // ยกตัวเลขเป้าหมายพ้นป้ายผลงานสองบรรทัดเมื่อแท่งใกล้กัน
-      var y = ctx.chart.scales.y, gap = y.getPixelForValue(done.data[ctx.dataIndex] || 0) - y.getPixelForValue(ctx.dataset.data[ctx.dataIndex]);
-      return Math.max(4, 36 - gap);
-    } } });
-  Object.assign(done, { backgroundColor: shaded('#F28FB8'), grouped: false, order: 1, barPercentage: .55,
-    datalabels: { display: roomy, anchor: 'end', align: 'top', color: '#9D174D', textAlign: 'center', font: { size: 11, weight: '800' }, formatter: function (v, ctx) {
-      var p = pctOf(v, ctx.chart.data.datasets[0].data[ctx.dataIndex]);
-      return fmt(v) + (p === null ? '' : '\n' + fmt(p) + '%');
-    } } });
+  var roomy = function (ctx) { return ctx.chart.width > 600 && has(ctx.dataset.data[ctx.dataIndex]); }; // จอแคบดูค่าจากตารางและแถบด้านล่าง
+  Object.assign(goal, { backgroundColor: shaded('#2563EB'), datalabels: { display: roomy, anchor: 'end', align: 'top', color: '#1E3A8A', font: { size: 11, weight: '800' } } });
+  Object.assign(done, { backgroundColor: shaded('#F97316'), datalabels: { display: roomy, anchor: 'end', align: 'top', color: '#9A3412', textAlign: 'center', font: { size: 11, weight: '800' }, formatter: function (v, ctx) {
+    var p = pctOf(v, ctx.chart.data.datasets[0].data[ctx.dataIndex]);
+    return fmt(v) + (p === null ? '' : '\n' + fmt(p) + '%');
+  } } });
   c.update();
 }
 /** อันดับความครอบคลุมรายหน่วย: แถบความยาวเทียบกับ 100% ของเป้าหมาย (เกินเป้าใช้ค่าสูงสุดเป็นเต็มแถบ) */
@@ -270,8 +265,15 @@ function rankList(el, rows, keepOrder) {
   var max = Math.max.apply(null, [100].concat(rows.map(function (r) { return r[4] || 0; })));
   add(el, '', '<ol class="rank">' + rows.map(function (r, i) {
     return '<li' + (keepOrder ? ' class="plain"' : '') + '><span class="no">' + (keepOrder ? '●' : i + 1) + '</span><span class="who"><b>' + esc(r[0]) + '</b><small>' + esc(statusLabel()) + ' ' + esc(has(r[3]) ? fmt(r[3]) : 'N/A') + ' จาก' + GOAL + ' ' + esc(has(r[2]) ? fmt(r[2]) : 'N/A') + ' คน</small></span>' +
-      '<span class="track"><span class="fill" style="width:' + (has(r[4]) && r[4] > 0 ? Math.max(1, r[4] / max * 100).toFixed(2) : 0) + '%"></span></span><span class="pc">' + (has(r[4]) ? esc(fmt(r[4])) + '%' : 'N/A') + '</span></li>';
+      '<span class="track"><span class="fill" style="background:' + colorOf(r[0], i) + ';width:' + (has(r[4]) && r[4] > 0 ? Math.max(1, r[4] / max * 100).toFixed(2) : 0) + '%"></span></span><span class="pc">' + (has(r[4]) ? esc(fmt(r[4])) + '%' : 'N/A') + '</span></li>';
   }).join('') + '</ol>');
+}
+/** สีประจำหน่วยบริการ/อำเภอ ผูกกับตัวตน ไม่เปลี่ยนตามอันดับหรือตัวกรอง; ป้ายอื่นใช้สีตามตำแหน่ง */
+function colorOf(label, i) {
+  var names = window.DATA && DATA.ds ? DATA.ds.units.filter(function (u) { return u.district === BASE; }).map(function (u) { return u.name; }) : [];
+  var k = names.indexOf(label);
+  if (k < 0) k = HCCore.DISTRICTS.indexOf(label);
+  return VIVID[(k < 0 ? i : k) % VIVID.length];
 }
 function viz(body, o) {
   o = ranked(o);
@@ -280,12 +282,12 @@ function viz(body, o) {
   chart(body, o);
   if (CHARTS.length === before) return null;
   var c = CHARTS[CHARTS.length - 1], sets = c.data.datasets, labels = c.data.labels;
-  var color = labels.map(function (_, i) { return VIVID[i % VIVID.length]; });
+  var color = labels.map(colorOf);
   var base = labels.indexOf(BASE);
   if (base >= 0) color = color.map(function (x, i) { return i === base ? BASE_COLOR : x; });
   if (c.config.type === 'line') {
     sets.forEach(function (d) {
-      var hex = sets.length > 1 ? d.borderColor : '#A996F0';
+      var hex = sets.length > 1 ? d.borderColor : '#8B5CF6';
       d.borderColor = hex; d.backgroundColor = hex + '33'; d.fill = sets.length === 1;
       d.pointBackgroundColor = sets.length > 1 ? hex : color; d.pointBorderColor = '#fff'; d.pointBorderWidth = 2; d.pointRadius = 6;
     });
@@ -307,7 +309,7 @@ function summaryKpis(el, data, f) {
   kpis(el, [
     { title: statusLabel() + ' · ' + s.name, value: v, unit: 'คน', icon: 'fa-user-check' },
     { title: 'ประชากรทั้งหมด', value: pop(s.tg), unit: 'คน', icon: 'fa-people-group' },
-    { title: GOAL + ' ของประชากร', value: t, unit: 'คน', icon: 'fa-users' },
+    { title: GOAL + ' ของประชากร', value: t, unit: 'คน', icon: 'fa-flag-checkered' },
     { title: 'ความครอบคลุม', value: pctOf(v, t), unit: 'ร้อยละ', icon: 'fa-bullseye', pct: pctOf(v, t) },
     { title: 'ยกเลิก', value: all ? all.cancelled : null, unit: 'คน', icon: 'fa-user-xmark' }
   ]);
@@ -550,7 +552,7 @@ function coverageUnits(el, data, range) {
   });
   var g = grid(el);
   targetStyle(viz(card(g, { title: GOAL + ' เทียบผลงาน', sub: 'คน', col: 12, color: 'blue' }),
-    { type: 'bar', name: 'unit-target', key: 1, unit: 'คน', labels: names, sets: [{ label: GOAL, noSum: true, data: rows.map(function (r) { return r[2]; }), color: '#DBEAFE' }, { label: statusLabel(), data: rows.map(function (r) { return r[3]; }), color: '#F28FB8' }] }));
+    { type: 'bar', name: 'unit-target', key: 1, unit: 'คน', labels: names, sets: [{ label: GOAL, noSum: true, data: rows.map(function (r) { return r[2]; }), color: '#2563EB' }, { label: statusLabel(), data: rows.map(function (r) { return r[3]; }), color: '#F97316' }] }));
   rows.sort(function (a, b) { return (has(b[4]) ? b[4] : -1) - (has(a[4]) ? a[4] : -1); });
   var ranking = card(g, { title: 'ความครอบคลุมรายหน่วยบริการ', sub: 'เรียงจากมากไปน้อย · แถบเต็มเท่ากับ 100% ของ' + GOAL, col: 12, color: 'teal' });
   rankList(ranking, rows);
@@ -571,7 +573,7 @@ function coverageAges(el, data, range) {
   viz(card(g, { title: 'ความครอบคลุมรายกลุ่มอายุ · ' + s.name, sub: 'ร้อยละของ' + GOAL, col: 12, color: 'teal' }),
     { type: 'bar', name: 'age-coverage', labels: labels, sets: [{ label: 'ร้อยละ', data: cov }] });
   targetStyle(viz(card(g, { title: GOAL + ' เทียบผลงานรายกลุ่มอายุ', sub: 'คน', col: 12, color: 'blue' }),
-    { type: 'bar', name: 'age-target-chart', unit: 'คน', labels: labels, sets: [{ label: GOAL, noSum: true, data: rows.map(function (r) { return r[2]; }), color: '#DBEAFE' }, { label: statusLabel(), data: rows.map(function (r) { return r[3]; }), color: '#F28FB8' }] }));
+    { type: 'bar', name: 'age-target-chart', unit: 'คน', labels: labels, sets: [{ label: GOAL, noSum: true, data: rows.map(function (r) { return r[2]; }), color: '#2563EB' }, { label: statusLabel(), data: rows.map(function (r) { return r[3]; }), color: '#F97316' }] }));
   rankList(card(g, { title: 'แถบความครอบคลุมรายกลุ่มอายุ', sub: 'เรียงตามอายุ · แถบเต็มเท่ากับ 100% ของ' + GOAL, col: 12, color: 'teal' }), rows, true);
   table(card(g, { title: 'ประชากร เป้าหมาย และผลงานรายกลุ่มอายุ', col: 12, color: 'blue' }), { name: 'age-target', head: ['กลุ่มอายุ', 'ประชากรทั้งหมด', GOAL, statusLabel(), 'ความครอบคลุม (%)'], rows: rows });
   var us = msUnits(data);

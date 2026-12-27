@@ -1,27 +1,38 @@
 /* การ์ดสรุปและกราฟแบบสีเด่น (เสริมจากแม่แบบ ไม่แก้ CSS กลาง) */
-.kpi{border:1px solid var(--kl);border-top:5px solid var(--kl);color:var(--kt);background:var(--kp);box-shadow:0 8px 20px -14px var(--kt);-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.kpi:nth-child(6n+1){--kp:#DBEAFE;--kt:#1E3A8A;--kl:#7BA7F7}.kpi:nth-child(6n+2){--kp:#CCFBF1;--kt:#115E59;--kl:#5CC8BA}.kpi:nth-child(6n+3){--kp:#EDE9FE;--kt:#5B21B6;--kl:#A996F0}
-.kpi:nth-child(6n+4){--kp:#FCE7F3;--kt:#9D174D;--kl:#F28FB8}.kpi:nth-child(6n+5){--kp:#FFEDD5;--kt:#9A3412;--kl:#F7A072}.kpi:nth-child(6n){--kp:#CFFAFE;--kt:#155E75;--kl:#76C7EE}
-.kpi::after{background:var(--kl);opacity:.22;width:120px;height:120px;right:-34px;bottom:-40px}
-.kpi .kpi-title,.kpi .kpi-unit,.kpi .kpi-value{color:var(--kt)}.kpi .kpi-title{font-size:.92rem}
-.kpi .kpi-value{font-size:2.35rem;letter-spacing:-.01em}
-.kpi .kpi-ico{color:var(--kt);background:#fff;font-size:1.15rem;padding:10px;border-radius:12px}
-.kpi .ring-wrap{color:var(--kt)}.kpi .ring{background:conic-gradient(var(--kt) calc(var(--p)*1%),#fff 0)}
+.kpi{border:0;color:#fff;background:linear-gradient(135deg,var(--k1),var(--k2));box-shadow:0 12px 22px -12px var(--k1);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.kpi:nth-child(6n+1){--k1:#1D4ED8;--k2:#0284C7}.kpi:nth-child(6n+2){--k1:#047857;--k2:#059669}.kpi:nth-child(6n+3){--k1:#7C3AED;--k2:#9333EA}
+.kpi:nth-child(6n+4){--k1:#E11D48;--k2:#DB2777}.kpi:nth-child(6n+5){--k1:#C2410C;--k2:#EA580C}.kpi:nth-child(6n){--k1:#0E7490;--k2:#0891B2}
+.kpi::after{background:#fff;opacity:.18;width:120px;height:120px;right:-34px;bottom:-40px}
+.kpi .kpi-title,.kpi .kpi-unit,.kpi .kpi-value{color:#fff}.kpi .kpi-title{font-size:.95rem}
+.kpi .kpi-value{font-size:2.4rem;letter-spacing:-.01em;text-shadow:0 2px 4px rgba(0,0,0,.2)}
+.kpi .kpi-ico{color:var(--k1);background:#fff;font-size:1.15rem;padding:10px;border-radius:12px}
+.kpi .ring-wrap{color:#fff}.kpi .ring{background:conic-gradient(#FDE047 calc(var(--p)*1%),rgba(255,255,255,.3) 0)}
 .card{box-shadow:0 8px 24px -16px rgba(30,58,138,.45)}
 .card h3{font-size:1.12rem;color:#0F172A}
 .card h3::before{background:var(--c)}
-.analysis{background:linear-gradient(135deg,#EFF6FF,#F0FDFA);border-color:#BFDBFE;border-left:5px solid #7BA7F7;border-radius:12px;font-size:.9rem;line-height:1.7}
+.analysis{background:linear-gradient(135deg,#EFF6FF,#F0FDFA);border-color:#BFDBFE;border-left:5px solid #2563EB;border-radius:12px;font-size:.9rem;line-height:1.7}
 .analysis b{color:#1E3A8A;font-size:.98rem}.analysis li::marker{color:#0D9488;font-size:1.1em}
 .rank{list-style:none;margin:4px 0 14px;padding:0;display:grid;gap:8px}
 .rank li{display:grid;grid-template-columns:34px minmax(200px,310px) minmax(0,1fr) 92px;gap:10px;align-items:center;padding:7px 10px;border-radius:12px;background:#F8FAFC;border:1px solid #E2E8F0}
 .rank .no{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-weight:800;color:#fff;background:#64748B}
 .rank li:nth-child(1) .no{background:#B45309}.rank li:nth-child(2) .no{background:#475569}.rank li:nth-child(3) .no{background:#9A3412}
-.rank li.plain .no{background:linear-gradient(135deg,#115E59,#1E3A8A);font-size:.7rem}
+.rank li.plain .no{background:linear-gradient(135deg,#10B981,#2563EB);font-size:.7rem}
 .rank .who b{display:block;line-height:1.35}.rank .who small{color:#475569}
 .rank .track{height:16px;border-radius:99px;background:#E2E8F0;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-.rank .fill{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#5CC8BA,#7BA7F7)}
+.rank .fill{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#10B981,#2563EB)}
 .rank .pc{text-align:right;font-weight:800;font-size:1.12rem;color:#1E3A8A}
 @media(max-width:640px){.rank li{grid-template-columns:30px minmax(0,1fr) auto}.rank .track{grid-column:2/-1;grid-row:2}.rank .pc{grid-column:3;grid-row:1}.kpi .kpi-value{font-size:2rem}}
-/* หน้ากลุ่มอายุ: แถบและกราฟใช้พาสเทลชุดเดียวกัน */
-.ag-fill,.ag-fill.t0,.ag-key span.t0{background:#5CC8BA}.ag-fill.a3,.ag-fill.a4,.ag-fill.t1,.ag-key span.t1{background:#7BA7F7}
-.ag-fill.a5,.ag-fill.a6{background:#A996F0}.ag-bar.top .ag-fill{background:#F6C667}
+/* หน้ากลุ่มอายุ: แถบสีสดชุดเดียวกัน */
+.ag-fill,.ag-fill.t0,.ag-key span.t0{background:#10B981}.ag-fill.a3,.ag-fill.a4,.ag-fill.t1,.ag-key span.t1{background:#2563EB}
+.ag-fill.a5,.ag-fill.a6{background:#8B5CF6}.ag-bar.top .ag-fill{background:#F97316}
+/* ไอคอนประจำการ์ด info: รูปและสีต่างกันทุกใบ */
+.ig-age:nth-child(1){--ic:#E11D48}.ig-age:nth-child(2){--ic:#EA580C}.ig-age:nth-child(3){--ic:#047857}.ig-age:nth-child(4){--ic:#0E7490}
+.ig-age:nth-child(5){--ic:#1D4ED8}.ig-age:nth-child(6){--ic:#7C3AED}.ig-age:nth-child(7){--ic:#BE185D}
+.ig .ig-ages .ig-age{border-color:var(--ic);border-left-width:5px}
+.ig .ig-ages .ig-age>i{background:var(--ic);color:#fff;box-shadow:0 6px 12px -6px var(--ic)}
+.ig .ig-ages .ig-age .ig-bar>span{background:var(--ic)}.ig .ig-ages .ig-age p b{color:var(--ic)}
+.ig .ig-ages .ig-age:nth-child(2)>i::before{content:"\e59d"}.ig .ig-ages .ig-age:nth-child(4)>i::before{content:"\f109"}.ig .ig-ages .ig-age:nth-child(5)>i::before{content:"\e537"}
+.ag-kpi h4::before,.analysis>b::before{font-family:"Font Awesome 6 Free";font-weight:900;margin-right:8px}
+.ag-kpi:nth-child(1) h4::before{content:"\f4fc"}.ag-kpi:nth-child(2) h4::before{content:"\f140"}.ag-kpi:nth-child(3) h4::before{content:"\f200"}.ag-kpi:nth-child(4) h4::before{content:"\f0c0"}
+.ag-kpi.t0 h4::before{content:"\e3b2"}.ag-kpi.t1 h4::before{content:"\f0f8"}
+.analysis>b::before{content:"\e522"}
