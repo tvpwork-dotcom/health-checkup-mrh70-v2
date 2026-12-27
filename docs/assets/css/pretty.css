@@ -1,0 +1,24 @@
+/* การ์ดสรุปและกราฟแบบสีเด่น (เสริมจากแม่แบบ ไม่แก้ CSS กลาง) */
+.kpi{border:0;color:#fff;background:linear-gradient(135deg,var(--k1),var(--k2));box-shadow:0 10px 22px -10px var(--k1);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.kpi:nth-child(6n+1){--k1:#1E3A8A;--k2:#2563EB}.kpi:nth-child(6n+2){--k1:#115E59;--k2:#0F766E}.kpi:nth-child(6n+3){--k1:#5B21B6;--k2:#7C3AED}
+.kpi:nth-child(6n+4){--k1:#9D174D;--k2:#DB2777}.kpi:nth-child(6n+5){--k1:#9A3412;--k2:#C2410C}.kpi:nth-child(6n){--k1:#155E75;--k2:#0E7490}
+.kpi::after{background:#fff;opacity:.14;width:120px;height:120px;right:-34px;bottom:-40px}
+.kpi .kpi-title,.kpi .kpi-unit{color:#fff}.kpi .kpi-title{font-size:.92rem}
+.kpi .kpi-value{color:#fff;font-size:2.35rem;letter-spacing:-.01em;text-shadow:0 2px 6px rgba(0,0,0,.18)}
+.kpi .kpi-ico{color:#fff;background:rgba(255,255,255,.2);font-size:1.15rem;padding:10px;border-radius:12px}
+.kpi .ring-wrap{color:#fff}.kpi .ring{background:conic-gradient(#FDE68A calc(var(--p)*1%),rgba(255,255,255,.28) 0)}
+.card{box-shadow:0 8px 24px -16px rgba(30,58,138,.45)}
+.card h3{font-size:1.12rem;color:#0F172A}
+.card h3::before{background:linear-gradient(135deg,var(--c),#1E3A8A)}
+.analysis{background:linear-gradient(135deg,#EFF6FF,#F0FDFA);border-color:#BFDBFE;border-left:5px solid #2563EB;border-radius:12px;font-size:.9rem;line-height:1.7}
+.analysis b{color:#1E3A8A;font-size:.98rem}.analysis li::marker{color:#0D9488;font-size:1.1em}
+.rank{list-style:none;margin:4px 0 14px;padding:0;display:grid;gap:8px}
+.rank li{display:grid;grid-template-columns:34px minmax(200px,310px) minmax(0,1fr) 92px;gap:10px;align-items:center;padding:7px 10px;border-radius:12px;background:#F8FAFC;border:1px solid #E2E8F0}
+.rank .no{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-weight:800;color:#fff;background:#64748B}
+.rank li:nth-child(1) .no{background:#B45309}.rank li:nth-child(2) .no{background:#475569}.rank li:nth-child(3) .no{background:#9A3412}
+.rank li.plain .no{background:linear-gradient(135deg,#14B8A6,#2563EB);font-size:.7rem}
+.rank .who b{display:block;line-height:1.35}.rank .who small{color:#475569}
+.rank .track{height:16px;border-radius:99px;background:#E2E8F0;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rank .fill{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#14B8A6,#2563EB)}
+.rank .pc{text-align:right;font-weight:800;font-size:1.12rem;color:#1E3A8A}
+@media(max-width:640px){.rank li{grid-template-columns:30px minmax(0,1fr) auto}.rank .track{grid-column:2/-1;grid-row:2}.rank .pc{grid-column:3;grid-row:1}.kpi .kpi-value{font-size:2rem}}
