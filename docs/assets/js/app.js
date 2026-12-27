@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.36.0'
+  version: '1.37.0'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -224,7 +224,21 @@ function analysisOf(o) {
 function analysisBox(el, lines) {
   add(el, 'analysis', '<b>วิเคราะห์ข้อมูล</b><ul>' + lines.map(function (t) { return '<li>' + esc(t) + '</li>'; }).join('') + '</ul>');
 }
+/** กราฟเปรียบเทียบ (หน่วยบริการ/อำเภอ) เรียงจากมากไปน้อย ซ้ายสุดคือสูงสุด N/A อยู่ท้าย
+ * แกนเวลาและแกนกลุ่มอายุคงลำดับตามธรรมชาติ; หลายชุดเรียงตาม o.key ถ้าไม่ระบุใช้ผลรวมทุกชุด */
+function ranked(o) {
+  var labels = o.labels || [];
+  if (o.time || labels.every(function (l) { return HCCore.AGES.indexOf(String(l).replace(/ ปี$/, '')) >= 0; })) return o;
+  var score = labels.map(function (_, i) {
+    var values = (o.key === undefined ? o.sets : [o.sets[o.key]]).map(function (d) { return d.data[i]; }).filter(has);
+    return values.length ? values.reduce(function (x, y) { return x + y; }, 0) : -Infinity;
+  });
+  var order = labels.map(function (_, i) { return i; }).sort(function (a, b) { return score[a] === score[b] ? a - b : score[b] - score[a]; });
+  var pick = function (list) { return order.map(function (i) { return list[i]; }); };
+  return Object.assign({}, o, { labels: pick(labels), sets: o.sets.map(function (d) { return Object.assign({}, d, { data: pick(d.data) }); }) });
+}
 function viz(body, o) {
+  o = ranked(o);
   o.analysis = analysisOf(o);
   var before = CHARTS.length;
   chart(body, o);
@@ -411,16 +425,10 @@ function overview(el, data, range) {
   var g = grid(el), units = msUnits(data), names = units.map(function (u) { return u.name; });
   var values = units.map(function (u) { return valueOf(data, u, f); });
   var cov = units.map(function (u, i) { return pctOf(values[i], tgt(targetUnits(data, BASE, u.code))); });
-  // แต่ละกราฟเรียงตามค่าของตัวเองจากมากไปน้อย (ซ้ายสุดคือสูงสุด) หน่วยไม่มีข้อมูลอยู่ท้าย
-  var ranked = function (list) {
-    var order = list.map(function (_, i) { return i; }).sort(function (a, b) { return (has(list[b]) ? list[b] : -Infinity) - (has(list[a]) ? list[a] : -Infinity) || 0; });
-    return { labels: order.map(function (i) { return names[i]; }), data: order.map(function (i) { return list[i]; }) };
-  };
-  var byValue = ranked(values), byCov = ranked(cov);
   viz(card(g, { title: 'ผลงานสะสมรายหน่วยบริการ', sub: statusLabel() + ' (คน)', col: 6, color: 'blue' }),
-    { type: 'bar', name: 'overview-units', labels: byValue.labels, sets: [{ label: statusLabel(), data: byValue.data }] });
+    { type: 'bar', name: 'overview-units', labels: names, sets: [{ label: statusLabel(), data: values }] });
   viz(card(g, { title: 'ความครอบคลุมรายหน่วยบริการ', sub: 'ร้อยละของ' + GOAL, col: 6, color: 'teal' }),
-    { type: 'bar', name: 'overview-coverage', labels: byCov.labels, sets: [{ label: 'ร้อยละ', data: byCov.data }] });
+    { type: 'bar', name: 'overview-coverage', labels: names, sets: [{ label: 'ร้อยละ', data: cov }] });
   var s = msScope(data), days = [];
   for (var i = f.i0; i <= f.i1; i++) days.push(i);
   viz(card(g, { title: 'ผลงานรายวัน · ' + s.name, sub: F.gender || F.age >= 0 ? 'ต้นทางไม่มีข้อมูลอายุ/เพศแยกรายวัน' : statusLabel(), col: 12, color: 'purple' }),
@@ -503,7 +511,7 @@ function coverageUnits(el, data, range) {
   });
   var g = grid(el);
   viz(card(g, { title: GOAL + ' เทียบผลงาน', sub: 'คน', col: 12, color: 'blue' }),
-    { type: 'bar', name: 'unit-target', labels: names, sets: [{ label: GOAL, data: rows.map(function (r) { return r[2]; }), color: '#C7D2FE' }, { label: statusLabel(), data: rows.map(function (r) { return r[3]; }), color: '#EC4899' }] });
+    { type: 'bar', name: 'unit-target', key: 1, labels: names, sets: [{ label: GOAL, data: rows.map(function (r) { return r[2]; }), color: '#C7D2FE' }, { label: statusLabel(), data: rows.map(function (r) { return r[3]; }), color: '#EC4899' }] });
   table(card(g, { title: 'ความครอบคลุมรายหน่วยบริการ', col: 12, color: 'teal' }),
     { name: 'unit-coverage', head: ['หน่วยบริการ', 'ประชากรทั้งหมด', GOAL, statusLabel(), 'ความครอบคลุม (%)', 'ยังไม่ครบเป้าหมาย'], rows: rows });
 }

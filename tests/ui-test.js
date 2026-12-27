@@ -169,6 +169,22 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     const bars = await page.locator('#content .card', { has: page.locator('h3', { hasText: title }) }).locator('canvas').evaluate((c) => Chart.getChart(c).data.datasets[0].data);
     assert.deepEqual(bars.map((v) => v ?? -1), bars.map((v) => v ?? -1).sort((a, b) => b - a), title + ' เรียงจากมากไปน้อย');
   }
+  // ทุกกราฟเปรียบเทียบหน่วย/อำเภอ เรียงจากมากไปน้อย
+  let sortedCharts = 0;
+  for (const hash of await page.evaluate(() => TABS.flatMap((t) => t.pages.map((p) => t.id + '/' + p.id)))) {
+    await page.evaluate((h) => { location.hash = h; render(); }, hash);
+    const charts = await page.evaluate(() => [...document.querySelectorAll('#content canvas')].map((c) => { const x = Chart.getChart(c); return { labels: x.data.labels, sets: x.data.datasets.map((d) => ({ label: d.label, data: d.data })) }; }));
+    for (const c of charts) {
+      if (!c.labels.every((l) => /^(รพ|แม่|เมือง|ขุน|ปาง|สบ|ปาย)/.test(l))) continue;
+      const sets = c.labels.length && c.sets.some((d) => String(d.label).startsWith('เป้าหมาย')) ? [c.sets[1]] : c.sets;
+      const score = c.labels.map((_, i) => { const v = sets.map((d) => d.data[i]).filter((n) => typeof n === 'number'); return v.length ? v.reduce((a, b) => a + b, 0) : -Infinity; });
+      assert.deepEqual(score, [...score].sort((a, b) => (a === b ? 0 : b - a)), hash + ' เรียงจากมากไปน้อย ' + c.labels.join(','));
+      sortedCharts++;
+    }
+  }
+  assert.ok(sortedCharts > 10, String(sortedCharts));
+  console.log('ok กราฟเปรียบเทียบเรียงจากมากไปน้อย', sortedCharts, 'กราฟ');
+  await page.evaluate(() => { location.hash = 'overview/summary'; render(); });
   // หัวรูปกราฟไม่มี "ฐานประชากร" ซ้ำกับบรรทัดอ้างอิงท้ายรูป
   const sheetText = await page.evaluate(async () => {
     let seen = ''; const real = window.html2canvas;
