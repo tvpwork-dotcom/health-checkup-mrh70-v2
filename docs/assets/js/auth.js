@@ -180,9 +180,12 @@ var MSAuth = (function () {
   readHash();
   addEventListener('hashchange', function () { if (readHash()) { if (resetToken) show('reset'); else location.reload(); } });
 
+  function toolbar() { return document.querySelector(attr('toolbar') || '.toolbar'); }
   function buttons(admin, name) {
+    var signInButton = document.getElementById('au-in');
+    if (signInButton) signInButton.remove();
     if (document.getElementById('au-out')) return;
-    var bar = document.querySelector(attr('toolbar') || '.toolbar');
+    var bar = toolbar();
     if (!bar) { bar = document.createElement('div'); bar.style.cssText = 'position:fixed;right:12px;bottom:12px;z-index:8000;display:flex;gap:8px'; document.body.appendChild(bar); }
     function add(id, icon, text, onClick) {
       var b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = 'btn btn-soft';
@@ -240,6 +243,23 @@ var MSAuth = (function () {
     await ensure();
     location.reload();
   }
+  /** เมนู "เข้าสู่ระบบ" ขวาสุดของแถบปุ่ม ผู้ที่เข้าสู่ระบบอยู่แล้วเห็นชื่อและปุ่มออกจากระบบแทน */
+  async function menu() {
+    await window.MSEntry;
+    if (entry) await entry;
+    if (token()) {
+      try {
+        var r = await post({ action: 'whoami', session: token() });
+        if (r.ok) return buttons(r.admin, r.name);
+      } catch (e) { console.warn(e.message); }
+    }
+    var bar = toolbar();
+    if (!bar || document.getElementById('au-in') || document.getElementById('au-out')) return;
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'au-in'; b.className = 'btn btn-primary';
+    b.innerHTML = '<i class="fa-solid fa-right-to-bracket" aria-hidden="true"></i> เข้าสู่ระบบ'; b.onclick = open;
+    (bar.querySelector('.actions') || bar).appendChild(b);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', menu); else menu();
   if (me && me.hasAttribute('data-auto')) {
     var start = function () { required().then(function (yes) { if (yes) ensure(); }); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
