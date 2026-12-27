@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.44.0'
+  version: '1.45.0'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -480,11 +480,6 @@ function overview(el, data, range) {
     { type: 'bar', name: 'overview-units', labels: names, sets: [{ label: statusLabel(), data: values }] });
   viz(card(g, { title: 'ความครอบคลุมรายหน่วยบริการ', sub: 'ร้อยละของ' + GOAL, col: 6, color: 'teal' }),
     { type: 'bar', name: 'overview-coverage', labels: names, sets: [{ label: 'ร้อยละ', data: cov }] });
-  var s = msScope(data), days = [];
-  for (var i = f.i0; i <= f.i1; i++) days.push(i);
-  viz(card(g, { title: 'ผลงานรายวัน · ' + s.name, sub: F.gender || F.age >= 0 ? 'ต้นทางไม่มีข้อมูลอายุ/เพศแยกรายวัน' : statusLabel(), col: 12, color: 'purple' }),
-    { type: 'line', name: 'overview-daily', time: true, labels: days.map(function (i) { return HCCore.thaiDate(data.dates[i], true); }),
-      sets: [{ label: statusLabel(), data: days.map(function (i) { return F.gender || F.age >= 0 ? null : MSCalc.sumAt(s.e, [i], F.status); }) }] });
 }
 
 /* ---------- ผลการดำเนินงาน: เทียบอำเภอ ---------- */
@@ -760,6 +755,9 @@ function perf(el, data) {
   calendar(g, data, days, { cov: false, grain: grain, name: 'calendar-' + range.from + '_' + range.to,
     title: 'ปฏิทินการลงทะเบียนจริง' + (grain === 'day' ? 'รายวัน' : 'รายสัปดาห์') + ' อำเภอแม่สะเรียง',
     sub: label + ' · ตัวเลขในปฏิทินคือยอดลงทะเบียนจริง ไม่รวมยกเลิก · จริง ' + fmt(p && p.total - p.cancelled) + ' คน (ก่อนหักยกเลิก ' + fmt(p && p.total) + ' · ยกเลิก ' + fmt(p && p.cancelled) + ')' });
+  viz(card(g, { title: 'ผลงานรายวัน · ' + s.name, sub: statusLabel(), col: 12, color: 'purple' }),
+    { type: 'line', name: 'perf-daily-' + range.from + '_' + range.to, time: true, labels: idx.map(function (i) { return HCCore.thaiDate(data.dates[i], true); }),
+      sets: [{ label: statusLabel(), data: idx.map(function (i) { return MSCalc.sumAt(s.e, [i], F.status); }) }] });
   var log = [];
   idx.slice().reverse().forEach(function (i) {
     msUnits(data).forEach(function (u) {
