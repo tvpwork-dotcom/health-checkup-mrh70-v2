@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.38.0'
+  version: '1.38.1'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -254,7 +254,10 @@ function targetStyle(c) {
   var goal = c.data.datasets[0], done = c.data.datasets[1];
   var roomy = function (ctx) { return ctx.chart.width > 600 && has(ctx.dataset.data[ctx.dataIndex]); }; // จอแคบดูค่าจากตารางและอันดับด้านล่าง
   Object.assign(goal, { backgroundColor: '#DBEAFE', borderColor: '#93C5FD', borderWidth: 1.5, grouped: false, order: 2, barPercentage: .95,
-    datalabels: { display: roomy, anchor: 'end', align: 'top', color: '#475569' } });
+    datalabels: { display: roomy, anchor: 'end', align: 'top', color: '#475569', offset: function (ctx) { // ยกตัวเลขเป้าหมายพ้นป้ายผลงานสองบรรทัดเมื่อแท่งใกล้กัน
+      var y = ctx.chart.scales.y, gap = y.getPixelForValue(done.data[ctx.dataIndex] || 0) - y.getPixelForValue(ctx.dataset.data[ctx.dataIndex]);
+      return Math.max(4, 36 - gap);
+    } } });
   Object.assign(done, { backgroundColor: shaded('#DB2777'), grouped: false, order: 1, barPercentage: .55,
     datalabels: { display: roomy, anchor: 'end', align: 'top', color: '#9D174D', textAlign: 'center', font: { size: 11, weight: '800' }, formatter: function (v, ctx) {
       var p = pctOf(v, ctx.chart.data.datasets[0].data[ctx.dataIndex]);
