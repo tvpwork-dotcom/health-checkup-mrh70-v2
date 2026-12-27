@@ -86,7 +86,7 @@ var MSAuth = (function () {
         '<div class="au-qr"></div><div class="au-hint">สแกนไม่ได้ ให้พิมพ์รหัสตั้งค่านี้ในแอป (แบบตามเวลา)<br><code class="au-secret"></code><br><a class="au-open">หรือแตะเพื่อเปิดในแอปบนมือถือเครื่องนี้</a></div>' + CODE }
   };
 
-  var box = null, waiting = null, resetToken = '', entry = null, pending = null;
+  var box = null, waiting = null, resetToken = '', entry = null, pending = null, optional = false;
   var LOGGED_IN = { change: 1 };
   var here = (me && me.src) || '';
   /** QR วาดในเครื่อง ไม่ส่งรหัสลับออกไปบริการภายนอก */
@@ -118,7 +118,7 @@ var MSAuth = (function () {
     box.querySelector('.au-sys').textContent = info('title');
     box.querySelector('.au-foot').textContent = info('credit');
     var links = box.querySelector('.au-links');
-    (over ? [['close', 'ปิดหน้าต่าง']] : v.links).forEach(function (l) {
+    (over ? [['close', 'ปิดหน้าต่าง']] : optional ? v.links.concat([['close', 'ปิดหน้าต่าง']]) : v.links).forEach(function (l) {
       var b = document.createElement('button'); b.type = 'button'; b.textContent = l[1]; b.dataset.go = l[0];
       b.onclick = function () { if (l[0] === 'close') close(); else show(l[0]); };
       links.appendChild(b);
@@ -229,9 +229,15 @@ var MSAuth = (function () {
       token('');
     }
   }
+  /** ล็อกอินเพื่อเปิดแท็บที่ต้อง log in: ปิดหน้าต่างกลับไปดูส่วนสาธารณะได้ */
+  async function open() {
+    optional = true;
+    await ensure();
+    location.reload();
+  }
   if (me && me.hasAttribute('data-auto')) {
     var start = function () { required().then(function (yes) { if (yes) ensure(); }); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   }
-  return { data: data, required: required, ensure: ensure };
+  return { data: data, required: required, ensure: ensure, open: open, buttons: buttons };
 })();

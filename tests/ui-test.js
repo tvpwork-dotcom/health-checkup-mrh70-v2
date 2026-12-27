@@ -527,6 +527,30 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     console.log('ok ปิดทีละแท็บ: ซ่อนเมนู กันลิงก์ตรง และปิดครบทุกแท็บ');
   }
   {
+    const t = await open(false, 1440, fixture, { open: true, login_tabs: ['result', 'overview/age'] });
+    await t.page.waitForSelector('.ig-cum'); // หน้าสาธารณะดูได้โดยไม่ต้องล็อกอิน
+    await t.page.evaluate(() => { location.hash = 'overview/age'; });
+    await t.page.waitForSelector('#tab-login');
+    assert.equal(await t.page.locator('.ag-kpis').count(), 0);
+    await t.page.evaluate(() => { location.hash = 'result/district'; });
+    await t.page.waitForSelector('#cats a[href^="#result/"] .tab-off');
+    assert.equal(await t.page.locator('#content canvas').count(), 0);
+    await t.page.click('#tab-login');
+    await t.page.waitForSelector('#au input[name="email"]');
+    await t.page.click('#au button[data-go="close"]');
+    assert.equal(await t.page.locator('#au').count(), 0);
+    // สมาชิกที่เซิร์ฟเวอร์ยืนยันแล้ว เห็นเนื้อหาแท็บนั้น
+    await t.page.route('https://script.google.com/**', (route) => route.fulfill({ body: JSON.stringify({ ok: true, admin: false }), contentType: 'application/json' }));
+    await t.page.evaluate(() => localStorage.setItem('ms-v2-session', 'member'));
+    await t.page.reload();
+    await t.page.waitForSelector('#au-out');
+    await t.page.evaluate(() => { location.hash = 'overview/age'; });
+    await t.page.waitForSelector('.ag-kpis');
+    assert.equal(await t.page.locator('#tab-login, .tab-off').count(), 0);
+    assert.deepEqual(t.errors, []);
+    console.log('ok แท็บที่ต้อง log in: กั้นเฉพาะแท็บ เปิดและปิดหน้าล็อกอินได้');
+  }
+  {
     const live = { ...JSON.parse(fixture), published_at: '2026-12-24T01:00:00Z', fetched_at: '2026-12-24T00:50:00Z' };
     const box = { toString: () => JSON.stringify(live) };
     const u = await browser.newPage({ viewport: { width: 1440, height: 900 } });

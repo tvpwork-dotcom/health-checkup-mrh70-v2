@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.42.0'
+  version: '1.43.0'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -55,6 +55,12 @@ async function fetchJson(url) {
 /* ปิดทีละแท็บตามหลังบ้าน (site-gate.js ให้ window.MSTabs) ผู้ดูแลเห็นครบ โดยมีป้าย "ปิดอยู่" */
 var TABSTATE = { hidden: [], preview: [], has: function () { return false; } };
 function closedTo(list, id) { return list.indexOf(id) >= 0 || list.indexOf(id.split('/')[0]) >= 0; }
+/* แท็บที่ต้อง log in (login_tabs ในไฟล์สถานะ) คนที่ยังไม่เข้าสู่ระบบเห็นการ์ดนี้แทนเนื้อหา */
+function lockedPage(el) {
+  var box = add(el, 'state-box', '');
+  box.innerHTML = '<i class="fa-solid fa-lock"></i> หน้านี้สำหรับสมาชิก กรุณาเข้าสู่ระบบ<br><button type="button" class="btn btn-soft" id="tab-login"><i class="fa-solid fa-right-to-bracket"></i> เข้าสู่ระบบ</button>';
+  box.querySelector('button').onclick = function () { if (window.MSAuth) MSAuth.open(); };
+}
 function pruneTabs() {
   for (var i = TABS.length - 1; i >= 0; i--) {
     var tab = TABS[i];
@@ -63,6 +69,12 @@ function pruneTabs() {
   }
   if (!TABS.length) TABS.push({ id: 'none', title: '', sub: '', icon: '', pages: [{ id: 'none', title: '', noDates: true,
     render: function (el) { add(el, 'state-box', 'ยังไม่มีแท็บที่เปิดให้ดู'); } }] });
+  TABS.forEach(function (tab) {
+    tab.pages.forEach(function (p) {
+      if (TABSTATE.needsLogin && TABSTATE.needsLogin(tab.id + '/' + p.id)) { p.render = lockedPage; p.noDates = true; }
+    });
+  });
+  if (TABSTATE.member && window.MSAuth) MSAuth.buttons(TABSTATE.admin);
   var h = location.hash.slice(1); // ลิงก์ตรงไปแท็บที่ปิด: โครงกลางแสดงแท็บแรกที่เปิดอยู่ ล้างที่อยู่ให้ตรงกัน
   if (h && TABSTATE.has(h)) history.replaceState(null, '', location.pathname + location.search);
 }
@@ -851,8 +863,11 @@ var LINKS = [{ id: 'population', title: 'Dashboard ข้อมูลประ�
   function mark(row) {
     Array.prototype.forEach.call(row.querySelectorAll('a[href^="#"]'), function (a) {
       var id = a.getAttribute('href').slice(1);
-      if (!id || a.querySelector('.tab-off') || !closedTo(TABSTATE.preview, row.id === 'cats' ? id.split('/')[0] : id)) return;
-      var tag = document.createElement('em'); tag.className = 'tab-off'; tag.textContent = ' (ปิดอยู่)';
+      var key = row.id === 'cats' ? id.split('/')[0] : id;
+      if (!id || a.querySelector('.tab-off')) return;
+      var closed = closedTo(TABSTATE.preview, key);
+      if (!closed && !closedTo(TABSTATE.locked || [], key) && !closedTo(TABSTATE.loginPreview || [], key)) return;
+      var tag = document.createElement('em'); tag.className = 'tab-off'; tag.textContent = closed ? ' (ปิดอยู่)' : ' (ต้อง log in)';
       (a.querySelector('small') || a).appendChild(tag);
     });
   }
@@ -862,7 +877,7 @@ var LINKS = [{ id: 'population', title: 'Dashboard ข้อมูลประ�
     if (cats.querySelector('.ext')) return; // เติมลิงก์ภายนอกแล้ว
     if (cats.querySelector('a[href="#none/none"]')) cats.innerHTML = '';
     mark(cats);
-    LINKS.filter(function (l) { return !TABSTATE.has(l.id); }).forEach(function (l) {
+    LINKS.filter(function (l) { return !TABSTATE.has(l.id) && !(TABSTATE.needsLogin && TABSTATE.needsLogin(l.id)); }).forEach(function (l) {
       var a = document.createElement('a');
       a.className = 'cat-btn ext'; a.href = l.url; if (closedTo(TABSTATE.preview, l.id)) a.title = 'ปิดอยู่สำหรับคนทั่วไป'; a.target = '_blank'; a.rel = 'noopener';
       a.innerHTML = '<i class="fa-solid ' + l.icon + '"></i><span><b>' + l.title + '</b><small>' + l.sub + (closedTo(TABSTATE.preview, l.id) ? ' (ปิดอยู่)' : '') + '</small></span>';

@@ -10,6 +10,7 @@
  * ทุกครั้งถามเซิร์ฟเวอร์ (whoami) ว่าโทเคนยังเป็นผู้ดูแล ถามไม่ได้ = ปิดตามปกติ
  *
  * ไฟล์สถานะ: {"open": true|false, "message": "...", "updated_at": "..."}
+ * แท็บที่ต้อง log in: ฟิลด์ "login_tabs" (รหัสแบบเดียวกับ hidden_tabs) สมาชิกที่เข้าสู่ระบบแล้วเห็นได้ เป็นการกั้นหน้าจอเท่านั้น
  * บังคับล็อกอิน: ฟิลด์ "login_required": true ในไฟล์เดียวกัน (auth.js อ่านผ่าน window.MSStatus) ไม่มีฟิลด์ = ไม่บังคับ
  * ปิดเฉพาะเมื่อ open === false; อ่านไฟล์ไม่ได้และไม่เคยรู้ว่าปิด = แสดงเว็บตามปกติ
  * เป็นการซ่อนหน้าจอเท่านั้น ไม่ได้ปกป้องข้อมูล สิทธิ์เปิด/ปิดตรวจที่หลังบ้าน (GAS) ฝั่งเซิร์ฟเวอร์
@@ -38,11 +39,13 @@
     return fetch(auth, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: stop ? stop.signal : undefined })
       .then(function (r) { return r.json(); }).then(function (r) { clearTimeout(timer); return r; });
   }
-  function isAdmin() {
+  /* ผู้ใช้ที่เข้าสู่ระบบอยู่ (เซิร์ฟเวอร์ยืนยัน) หรือ null */
+  function who() {
     var t = token();
-    if (!auth || !t) return Promise.resolve(false);
-    return ask({ action: 'whoami', session: t }).then(function (r) { return !!(r && r.ok && r.admin === true); }).catch(function () { return false; });
+    if (!auth || !t) return Promise.resolve(null);
+    return ask({ action: 'whoami', session: t }).then(function (r) { return r && r.ok ? r : null; }).catch(function () { return null; });
   }
+  function isAdmin() { return who().then(function (r) { return !!(r && r.admin === true); }); }
   /* ลิงก์จากหน้าสมาชิก: แลกรหัสใช้ครั้งเดียวเป็นโทเคน แล้วลบออกจากแถบที่อยู่ */
   var entry = /^#admin=([A-Za-z0-9]+)$/.exec(location.hash);
   if (auth && entry) {
@@ -147,14 +150,20 @@
   var answer, required, tabs;
   window.MSStatus = new Promise(function (ok) { answer = ok; });
   /* ปิดทีละแท็บ: "hidden_tabs" ในไฟล์สถานะ (ดู SPEC-tabs.md) ผู้ดูแลเห็นครบทุกแท็บ */
-  function hiddenTabs(s) { return s && Array.isArray(s.hidden_tabs) ? s.hidden_tabs.filter(function (x) { return typeof x === 'string'; }) : []; }
-  function tabAnswer(list, adminUser, preview) {
-    return { hidden: list, admin: adminUser, preview: preview, has: function (id) { return list.indexOf(id) >= 0 || list.indexOf(String(id).split('/')[0]) >= 0; } };
+  function ids(v) { return Array.isArray(v) ? v.filter(function (x) { return typeof x === 'string'; }) : []; }
+  function hiddenTabs(s) { return ids(s && s.hidden_tabs); }
+  function loginTabs(s) { return ids(s && s.login_tabs); }
+  function inList(list, id) { return list.indexOf(id) >= 0 || list.indexOf(String(id).split('/')[0]) >= 0; }
+  /* preview/loginPreview = สิ่งที่คนทั่วไปเจอ ใช้ติดป้ายให้ผู้ดูแล; member = บัญชีที่เข้าสู่ระบบอยู่ */
+  function tabAnswer(list, lock, user) {
+    var adminUser = !!(user && user.admin === true), hidden = adminUser ? [] : list, locked = user ? [] : lock;
+    return { hidden: hidden, locked: locked, admin: adminUser, member: user, preview: adminUser ? list : [], loginPreview: adminUser ? lock : [],
+      has: function (id) { return inList(hidden, id); }, needsLogin: function (id) { return inList(locked, id); } };
   }
   window.MSTabs = window.MSStatus.then(function (s) {
-    var list = hiddenTabs(s);
-    if (!list.length) return tabAnswer([], false, []);
-    return Promise.resolve(window.MSEntry).then(isAdmin).then(function (ok) { return ok ? tabAnswer([], true, list) : tabAnswer(list, false, []); });
+    var list = hiddenTabs(s), lock = loginTabs(s);
+    if (!list.length && !lock.length) return tabAnswer([], [], null);
+    return Promise.resolve(window.MSEntry).then(who).then(function (user) { return tabAnswer(list, lock, user); });
   });
   function apply(state, cached) {
     // ค่าบังคับล็อกอินเปลี่ยนระหว่างเปิดหน้าอยู่: โหลดใหม่ให้มีผล
@@ -162,7 +171,7 @@
     if (required !== undefined && state && need !== required) { location.reload(); return; }
     if (state) required = need;
     // รายการแท็บที่ปิดเปลี่ยนระหว่างเปิดหน้าอยู่: โหลดใหม่เช่นกัน
-    var now = JSON.stringify(hiddenTabs(state));
+    var now = JSON.stringify([hiddenTabs(state), loginTabs(state)]);
     if (!cached && tabs !== undefined && state && now !== tabs) { location.reload(); return; }
     if (!cached && state) tabs = now;
     // ค่าที่จำไว้ไม่ใช้ตอบเรื่องบังคับล็อกอิน (อาจเก่า) รอค่าล่าสุดจาก check()
