@@ -35,6 +35,18 @@ test('อนุมัติแล้วเข้าได้และได้�
   assert.equal(e.call({ action: 'data', session: s.session }).auth, false);
   assert.equal(login(e).ok, false);
 });
+test('ข้อมูลจากชีตส่วนตัวแทนไฟล์สาธารณะ และอ่านไม่ได้ไม่ย้อนไปใช้ไฟล์สาธารณะ', () => {
+  const e = ready();
+  const s = login(e).session;
+  e.ctx.importTarget();
+  assert.deepEqual(e.call({ action: 'data', session: s }).target, { units: {} });
+  e.state.props.DATA_SHEET_ID = 'private';
+  assert.equal(e.call({ action: 'data', session: s }).ok, false);
+  e.sheets.PRIVATE_DATA.data.push(['summary', '1', '"2026-12-27"]}'], ['summary', '0', '{"dates":[']);
+  assert.deepEqual(e.call({ action: 'data', session: s }).summary, { dates: ['2026-12-27'] });
+  e.state.user = 'x@test.local';
+  assert.throws(() => e.ctx.importTarget());
+});
 test('คนนอกเรียกคำสั่งผู้ดูแลไม่ได้', () => {
   const e = ready();
   for (const user of ['', 'x@test.local']) {

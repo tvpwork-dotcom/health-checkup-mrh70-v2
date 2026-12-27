@@ -326,6 +326,32 @@ function secured_(q, fn, skipPassword) {
     return out;
   });
 }
+/* ข้อมูลแบบส่วนตัว: แท็บ PRIVATE_DATA คอลัมน์ name, seq, text (JSON ตัดเป็นท่อน) ในชีตที่ไม่แชร์ */
+var PRIVATE_TAB = 'PRIVATE_DATA', CHUNK = 45000;
+/** อ่านชุดข้อมูลตามชื่อ ไม่มีหรืออ่านไม่ครบ = null */
+function private_(id, name) {
+  var sh = SpreadsheetApp.openById(id).getSheetByName(PRIVATE_TAB);
+  if (!sh) return null;
+  var parts = sh.getDataRange().getValues().filter(function (r) { return r[0] === name; })
+    .sort(function (a, b) { return Number(a[1]) - Number(b[1]); }).map(function (r) { return r[2]; });
+  if (!parts.length) return null;
+  try { return JSON.parse(parts.join('')); } catch (e) { return null; }
+}
+/** รันจากตัวแก้ไข: เก็บเป้าหมายรายหน่วยบริการเข้าชีตส่วนตัว ก่อนเลิกเผยแพร่ไฟล์ target.json */
+function importTarget() {
+  var me = currentEmail_();
+  if (!me || me !== String(Session.getEffectiveUser().getEmail()).toLowerCase()) throw new Error('รันได้เฉพาะเจ้าของสคริปต์');
+  var res = UrlFetchApp.fetch(setting_('TARGET_URL'), { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) throw new Error('อ่านไฟล์เป้าหมายไม่ได้');
+  var text = JSON.stringify(JSON.parse(res.getContentText())), rows = [['name', 'seq', 'text']];
+  for (var i = 0; i * CHUNK < text.length; i++) rows.push(['target', String(i), text.substr(i * CHUNK, CHUNK)]);
+  var ss = SpreadsheetApp.openById(props_().getProperty('SPREADSHEET_ID'));
+  var sh = ss.getSheetByName(PRIVATE_TAB) || ss.insertSheet(PRIVATE_TAB);
+  sh.clearContents();
+  sh.getRange('A:Z').setNumberFormat('@');
+  sh.getRange(1, 1, rows.length, 3).setValues(rows);
+  Logger.log('เก็บเป้าหมายแล้ว ' + (rows.length - 1) + ' ท่อน');
+}
 var ACTIONS = {
   register: function (q) {
     var email = emailOf_(q.email), u = { first: text_(q.first), last: text_(q.last), position: text_(q.position), org: text_(q.org) };
@@ -392,9 +418,10 @@ var ACTIONS = {
       var res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
       return res.getResponseCode() === 200 ? JSON.parse(res.getContentText()) : null;
     }
-    var summary = get(setting_('SUMMARY_URL'));
+    var summary = setting_('DATA_SHEET_ID') ? private_(setting_('DATA_SHEET_ID'), 'summary') : get(setting_('SUMMARY_URL'));
     if (!summary) return no_(MSG.error);
-    return ok_({ summary: summary, target: get(setting_('TARGET_URL')), name: (u.first + ' ' + u.last).trim(), admin: !!u.admin, totp: !!u.totp });
+    var target = private_(setting_('SPREADSHEET_ID'), 'target') || get(setting_('TARGET_URL'));
+    return ok_({ summary: summary, target: target, name: (u.first + ' ' + u.last).trim(), admin: !!u.admin, totp: !!u.totp });
   },
   /** ให้หน้าเว็บถามว่าโทเคนนี้ยังใช้ได้และเป็นผู้ดูแลหรือไม่ (ตรวจฝั่งเซิร์ฟเวอร์) */
   whoami: function (q) {
