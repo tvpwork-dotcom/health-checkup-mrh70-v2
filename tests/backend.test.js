@@ -49,7 +49,7 @@ test('ข้อมูลจากชีตส่วนตัวแทนไฟ�
 });
 test('ผู้ดูแลตั้งจำนวนครั้งและเวลารอได้ในช่วงที่กำหนด และปลดล็อกรายคนได้', () => {
   const e = ready();
-  assert.deepEqual(e.ctx.apiLockPolicy(), { max: 5, minutes: 3 });
+  assert.deepEqual(e.ctx.apiLockPolicy(), { max: 5, minutes: 15 });
   [[2, 15], [11, 15], [5, 2], [5, 61], [3.5, 15], ['5', 15]].forEach(([m, t]) => assert.throws(() => e.ctx.apiLockPolicy(m, t)));
   e.ctx.apiLockPolicy(3, 30);
   for (let i = 0; i < 3; i++) login(e, 'Wrong123456');
@@ -153,7 +153,7 @@ test('2 ชั้นแบบบังคับ: ตั้งค่าตอน�
 test('ลองผิด 5 ครั้งถูกพัก', () => {
   const e = ready();
   for (let i = 0; i < 5; i++) login(e, 'Wr999999');
-  assert.match(login(e).message, /3 นาที/);
+  assert.match(login(e).message, /15 นาที/);
 });
 test('ลืมรหัสผ่าน: ลิงก์ใช้ได้ครั้งเดียว หมดอายุได้ และตัดการเข้าใช้เดิม', () => {
   const e = ready();

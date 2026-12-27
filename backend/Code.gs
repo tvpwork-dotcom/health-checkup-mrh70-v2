@@ -27,7 +27,7 @@ var COLS = {
 };
 var SESSION_MS = 12 * 3600000, RESET_MS = 30 * 60000, ROUNDS = 1000;
 /* ใส่ผิดได้กี่ครั้งและต้องรอกี่นาที ผู้ดูแลปรับได้ในช่วงนี้เท่านั้น (ปิดการป้องกันไม่ได้) */
-var LOCK_MAX = { def: 5, min: 3, max: 10 }, LOCK_MINUTES = { def: 3, min: 3, max: 60 };
+var LOCK_MAX = { def: 5, min: 3, max: 10 }, LOCK_MINUTES = { def: 15, min: 3, max: 60 };
 var MAX_PENDING = 200, REGISTER_PER_HOUR = 30, RESET_PER_HOUR = 3, MAIL_PER_DAY = 60;
 var MSG = {
   login: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง หรือบัญชียังไม่ได้รับอนุมัติ',
