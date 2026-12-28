@@ -293,10 +293,19 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   assert.match(await wk.page.locator('#content .card h3').first().innerText(), /รายวัน/);
   await wk.page.locator('table.heat thead .th-link').first().click();
   await wk.page.waitForFunction(() => location.hash === '#monitor/week' && document.querySelector('table.heat'));
+  assert.equal(await wk.page.locator('table.heat .th-link').count(), 0); // อยู่หน้ารายสัปดาห์แล้ว
   await wk.page.evaluate(() => { location.hash = 'perf/calendar'; render(); });
   await wk.page.getByRole('button', { name: 'รายเดือน', exact: true }).click();
   await wk.page.waitForFunction(() => location.hash === '#monitor/month');
   assert.deepEqual(wk.errors, []);
+  // คำอธิบายแถบอันดับต้องตรงกับสเกลจริง
+  for (const hash of ['coverage/unit', 'coverage/age', 'result/district', 'covtrend/range']) {
+    await wk.page.evaluate((h) => { location.hash = h; render(); }, hash);
+    await wk.page.waitForSelector('ol.rank');
+    const bars = await wk.page.locator('ol.rank').evaluateAll((lists) => lists.map((ol) => ({
+      sub: ol.closest('.card').innerText, max: Math.max(100, ...[...ol.querySelectorAll('.pc')].map((e) => parseFloat(e.innerText.replace(/,/g, '')) || 0)) })));
+    for (const b of bars) assert.match(b.sub, b.max > 100 ? /แถบเต็มเท่ากับ ค่าสูงสุด/ : /แถบเต็มเท่ากับ 100%/);
+  }
   console.log('ok Monitor เลือกปี พ.ศ. และเดือน และลิงก์ไปแท็บรายสัปดาห์/รายเดือนได้');
   const closed = await open(false, 390, fixture, { open: false, message: 'ทดสอบ <b>ปิด</b>' });
   assert.match(await closed.page.locator('#sg').innerText(), /อยู่ระหว่างปรับปรุง[\s\S]*ทดสอบ <b>ปิด<\/b>/);
@@ -517,6 +526,10 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
     await t.page.evaluate(() => { location.hash = 'perf/calendar'; });
     await t.page.waitForSelector('.period-links button');
     assert.equal(await t.page.locator('.period-links button', { hasText: 'รายสัปดาห์' }).count(), 0);
+    // ปิดแท็บรายสัปดาห์: หัวคอลัมน์ปฏิทินกดไม่ได้ และไม่มีคำแนะนำให้กด
+    assert.ok(await t.page.locator('table.heat thead th').count() > 2);
+    assert.equal(await t.page.locator('table.heat .th-link').count(), 0);
+    assert.doesNotMatch(await t.page.locator('#content').innerText(), /กดหัวคอลัมน์/);
     assert.deepEqual(t.errors, []);
     const all = await open(false, 390, fixture, { open: true, hidden_tabs: ['overview', 'perf', 'result', 'monitor', 'coverage', 'trend', 'covtrend'] });
     await all.page.waitForSelector('#content .state-box');
