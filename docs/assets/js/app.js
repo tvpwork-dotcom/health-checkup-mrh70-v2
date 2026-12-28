@@ -6,7 +6,7 @@ var SITE = {
   credit:  'พัฒนาโดย กลุ่มงานประกันสุขภาพยุทธศาสตร์ โรงพยาบาลแม่สะเรียง',
   source:  'ยอดลงทะเบียนจริง (หักยกเลิกแล้ว) · แหล่งข้อมูลผลงาน: Doctor Assist กระทรวงสาธารณสุข',
   tagline: 'อำเภอแม่สะเรียง (ฐาน) · หน่วย: คน · ความครอบคลุม = ผลงานลงทะเบียน ÷ เป้าหมาย (30% ของประชากร) · เขตเวลา Asia/Bangkok',
-  version: '1.46.1'
+  version: '1.46.2'
 };
 /* เงื่อนไขมุมขวาบน */
 var CONDITIONS = ['อัปเดตข้อมูลอย่างน้อยวันละ 1 ครั้ง เวลาประมาณ 11.30 น.', 'ยืนยันตัวตนแบบ 2 ขั้นตอน (2FA) OTP โดย Google Authenticator',
@@ -657,6 +657,8 @@ function csvText(aoa, sep) {
     }).join(sep);
   }).join('\r\n');
 }
+/** ปุ่มและคำแนะนำในเนื้อหาอิงแท็บที่คนทั่วไปเห็น ผู้ดูแลจึงเห็นข้อความตรงกัน (ยังเข้าแท็บที่ปิดจากเมนูได้) */
+function publicOpen(id) { return !TABSTATE.has(id) && !closedTo(TABSTATE.preview || [], id); }
 /** เปิดแท็บ Monitor ตามช่วงเวลา ของช่วงที่มีวันที่ d */
 function openPeriod(page, d) {
   if (TABSTATE.has('monitor/' + page)) return;
@@ -670,7 +672,7 @@ function calendar(g, data, days, o) {
   var body = card(g, { title: o.title, sub: o.sub, col: 12, color: 'blue' });
   if (!idx.length) { add(body, 'state-box', 'ยังไม่มีข้อมูล (N/A)'); return; }
   var weekly = o.grain === 'week', per = weekly ? 'สัปดาห์' : 'วัน';
-  var canWeek = !TABSTATE.has('monitor/week') && !/\/week$/.test(location.hash);
+  var canWeek = publicOpen('monitor/week') && !/\/week$/.test(location.hash);
   var short = function (d) { return HCCore.thaiDate(d, true) + ' ' + String(Number(d.slice(0, 4)) + 543).slice(2); };
   var cols = (weekly ? MSCalc.buckets(data.dates, idx[0], idx[idx.length - 1], 'week') : idx.map(function (i) { return { idx: [i] }; })).map(function (b) {
     var from = data.dates[b.idx[0]], to = data.dates[b.idx[b.idx.length - 1]], w = new Date(from + 'T00:00:00Z').getUTCDay();
@@ -751,7 +753,7 @@ function perf(el, data) {
   var days = idx.map(function (k) { return data.dates[k]; }), grain = MSCalc.autoGrain(range.from, range.to) === 'day' ? 'day' : 'week';
   var s = msScope(data), p = HCCore.parts(s.e, data.ds, { i0: f.i0, i1: f.i1, age: -1, gender: '' });
   var label = HCCore.thaiDate(range.from) + ' ถึง ' + HCCore.thaiDate(range.to);
-  var open = PERIODS.filter(function (x) { return !TABSTATE.has('monitor/' + x[0]); });
+  var open = PERIODS.filter(function (x) { return publicOpen('monitor/' + x[0]); });
   var links = open.length && add(el, 'period-links', '<span class="flabel">ดูตามช่วงเวลา</span>');
   open.forEach(function (x) {
     var b = document.createElement('button');

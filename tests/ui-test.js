@@ -298,6 +298,11 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   await wk.page.getByRole('button', { name: 'รายเดือน', exact: true }).click();
   await wk.page.waitForFunction(() => location.hash === '#monitor/month');
   assert.deepEqual(wk.errors, []);
+  // มุมมองผู้ดูแล: แท็บที่ปิดสำหรับคนทั่วไป ไม่ชวนกดจากหน้าปฏิทิน
+  await wk.page.evaluate(() => { TABSTATE.preview = ['monitor/week']; location.hash = 'perf/calendar'; render(); });
+  assert.equal(await wk.page.locator('table.heat .th-link').count(), 0);
+  assert.equal(await wk.page.locator('.period-links button', { hasText: 'รายสัปดาห์' }).count(), 0);
+  await wk.page.evaluate(() => { TABSTATE.preview = []; });
   // คำอธิบายแถบอันดับต้องตรงกับสเกลจริง
   for (const hash of ['coverage/unit', 'coverage/age', 'result/district', 'covtrend/range']) {
     await wk.page.evaluate((h) => { location.hash = h; render(); }, hash);
