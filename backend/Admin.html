@@ -7,7 +7,7 @@ section{background:#fff;border:1px solid #E2E8F0;border-top:4px solid #14B8A6;bo
 table{width:100%;border-collapse:collapse;font-size:.86rem}th,td{border-bottom:1px solid #EEF2F7;padding:6px 8px;text-align:left;white-space:nowrap}
 button{font:inherit;font-weight:600;border:0;border-radius:8px;padding:5px 12px;margin-right:6px;color:#fff;background:#2563EB;cursor:pointer}button.off{background:#EA580C}button.del{background:#DC2626}button:disabled{opacity:.45;cursor:default}.bulk{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}input[type=number]{font:inherit;width:4.5em;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px}select{font:inherit;border:1px solid #CBD5E1;border-radius:8px;padding:4px 8px}
 </style></head><body><main>
-<header><h1>สมาชิก Dashboard แม่สะเรียง Version2</h1><div id="msg">กำลังโหลด…</div><div style="margin-top:8px"><span>เข้าดูในฐานะผู้ดูแล (ดูได้แม้ปิดปรับปรุง):</span> <button data-site="v2">แม่สะเรียง Version2</button><button data-site="v1">แม่สะเรียง Version1</button><button data-site="province">จังหวัดแม่ฮ่องสอน</button> <a id="go" target="_top" hidden></a></div></header>
+<header><h1>สมาชิก Dashboard แม่สะเรียง Version2</h1><div id="msg">กำลังโหลด…</div><div style="margin-top:8px"><span>เข้าดูในฐานะผู้ดูแล (ดูได้แม้ปิดปรับปรุง):</span> <button data-site="v2">แม่สะเรียง Version2</button><button data-site="v1">แม่สะเรียง Version1</button><button data-site="province">จังหวัดแม่ฮ่องสอน</button><button data-site="statement">ชดเชย-stm-uc-mhs-v1</button> <a id="go" target="_top" hidden></a></div></header>
 <section><b>ยืนยันตัวตน 2 ชั้น (Google Authenticator):</b> <span id="policy">…</span> <button id="toggle" hidden></button><div>ปุ่มนี้ตั้งให้ทุกคนพร้อมกัน ถ้าต้องการต่างกันเป็นรายคน เลือกในช่อง "การใช้ 2 ชั้น" ทีละคน หรือติ๊กหลายคนแล้วกด "ตั้งให้คนที่เลือก"</div><div>สมาชิกทำมือถือหาย: กด "รีเซ็ต 2 ชั้น" หลังยืนยันว่าเป็นเจ้าของบัญชีจริง</div></section>
 <section><b>ใส่รหัสผิด:</b> <label>ผิดได้ <input id="lockMax" type="number" min="3" max="10"> ครั้ง</label> <label>ต้องรอ <input id="lockMin" type="number" min="3" max="60"> นาที</label> <button id="lockSave" disabled>บันทึก</button><div>ตั้งได้ 3 ถึง 10 ครั้ง และรอ 3 ถึง 60 นาที สมาชิกที่ถูกพักจะมีปุ่ม "ปลดล็อก" ในตารางด้านล่าง</div></section>
 <section id="list"></section>
@@ -52,7 +52,7 @@ function show(users){
   var a=document.getElementById('go');a.hidden=true;
   google.script.run.withFailureHandler(fail).withSuccessHandler(function(url){a.href=url;a.textContent='เปิด '+btn.textContent+' (กดภายใน 2 นาที)';a.hidden=false;
     a.onclick=function(){a.hidden=true};}).apiEnter(btn.getAttribute('data-site'))}});
-var SITE_LIST=[['province','จังหวัด'],['v2','แม่สะเรียง V2'],['v1','แม่สะเรียง V1']];
+var SITE_LIST=[['province','จังหวัด'],['v2','แม่สะเรียง V2'],['v1','แม่สะเรียง V1'],['statement','ชดเชย-stm-uc-mhs-v1']];
 function siteNames(keys){return SITE_LIST.filter(function(s){return keys.indexOf(s[0])>=0}).map(function(s){return s[1]}).join(', ')}
 function siteBoxes(on,who){var box=el('span'),list=SITE_LIST.map(function(s){var l=el('label'),c=el('input');c.type='checkbox';c.value=s[0];c.checked=on.indexOf(s[0])>=0;c.setAttribute('aria-label',s[1]+' ของ'+who);l.appendChild(c);l.appendChild(document.createTextNode(s[1]+' '));box.appendChild(l);return c});
   return {box:box,list:list,values:function(){return list.filter(function(c){return c.checked}).map(function(c){return c.value})}}}

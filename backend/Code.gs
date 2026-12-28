@@ -15,7 +15,8 @@ var DEFAULTS = {
 var SITES = {
   v2: { name: 'แม่สะเรียง Version2', url: '' },
   v1: { name: 'แม่สะเรียง Version1', url: 'https://health-checkup-mrh70.datamindsets.net/' },
-  province: { name: 'จังหวัดแม่ฮ่องสอน', url: 'https://health-checkup-mhs70.datamindsets.net/' }
+  province: { name: 'จังหวัดแม่ฮ่องสอน', url: 'https://health-checkup-mhs70.datamindsets.net/' },
+  statement: { name: 'ชดเชย-stm-uc-mhs-v1', url: 'https://mishosp-stm-uc-mrh.datamindsets.net/' }
 };
 function siteUrl_(site) {
   var s = Object.prototype.hasOwnProperty.call(SITES, site) ? SITES[site] : null;
@@ -471,7 +472,11 @@ var ACTIONS = {
   /** ให้หน้าเว็บถามว่าโทเคนนี้ยังใช้ได้และเป็นผู้ดูแลหรือไม่ (ตรวจฝั่งเซิร์ฟเวอร์) */
   whoami: function (q) {
     var u = sessionUser_(q.session);
-    return u ? ok_({ admin: !!u.admin, totp: !!u.totp, name: (u.first + ' ' + u.last).trim() }) : no_(MSG.session, { auth: false });
+    if (!u) return no_(MSG.session, { auth: false });
+    // ระบุ site มา (หลังบ้านข้อมูลของเว็บอื่น): ตรวจสิทธิ์เว็บนั้นด้วย ไม่ระบุ = ทำงานเหมือนเดิม
+    var site = q.site ? siteKey_(q.site) : '';
+    if (q.site && (!site || !allowed_(u, site))) return no_(MSG.denied);
+    return ok_({ admin: !!u.admin, totp: !!u.totp, name: (u.first + ' ' + u.last).trim(), site: site });
   },
   forgot: function (q) {
     var email = emailOf_(q.email);

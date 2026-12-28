@@ -67,7 +67,7 @@ test('ผู้ดูแลตั้งจำนวนครั้งและ�
 test('จำกัดเว็บที่สมาชิกใช้ได้: ตรวจตอนล็อกอินและทุกคำขอข้อมูล ค่าเริ่มต้นใช้ได้ทุกเว็บ', () => {
   const e = ready();
   const at = (site) => e.call({ action: 'login', email: 'a@test.local', password: who.password, site });
-  assert.deepEqual(e.ctx.apiUsers()[0].sites, ['v2', 'v1', 'province']);
+  assert.deepEqual(e.ctx.apiUsers()[0].sites, ['v2', 'v1', 'province', 'statement']);
   const onV2 = at('v2').session, onProvince = at('province').session, noSite = login(e).session;
   assert.equal(e.call({ action: 'data', session: noSite }).ok, true);
   e.ctx.apiUserSites('a@test.local', ['province']);
@@ -79,7 +79,7 @@ test('จำกัดเว็บที่สมาชิกใช้ได้: 
   assert.match(at('toString').message, /ไม่ได้รับสิทธิ์/);
   assert.equal(at('province').ok, true);
   assert.equal(e.call({ action: 'login', email: 'a@test.local', password: 'Wrong123456', site: 'v2' }).message, e.call({ action: 'login', email: 'none@test.local', password: 'Wrong123456', site: 'v2' }).message);
-  e.ctx.apiUserSites(['a@test.local'], ['v2', 'v1', 'province']);
+  e.ctx.apiUserSites(['a@test.local'], ['v2', 'v1', 'province', 'statement']);
   assert.equal(e.call({ action: 'data', session: onV2 }).ok, true);
   assert.throws(() => e.ctx.apiUserSites('a@test.local', []));
   assert.throws(() => e.ctx.apiUserSites('a@test.local', ['x']));
@@ -238,4 +238,14 @@ test('ผู้ดูแลตั้ง 2 ชั้นทีละหลาย�
   assert.deepEqual(modes(), ['off', '', 'off']);
   e.state.user = 'x@test.local';
   assert.throws(() => e.ctx.apiUserTotp(['a@test.local'], ''), /ไม่มีสิทธิ์/);
+});
+test('whoami ระบุ site: ตรวจสิทธิ์เว็บนั้น ไม่ระบุทำงานเหมือนเดิม', () => {
+  const e = ready();
+  const session = login(e).session;
+  assert.equal(e.call({ action: 'whoami', session, site: 'statement' }).site, 'statement');
+  assert.equal(e.call({ action: 'whoami', session, site: 'nope' }).ok, false);
+  const onProvince = e.call({ action: 'login', email: 'a@test.local', password: who.password, site: 'province' }).session;
+  e.ctx.apiUserSites('a@test.local', ['province']);
+  assert.equal(e.call({ action: 'whoami', session: onProvince }).ok, true);
+  assert.equal(e.call({ action: 'whoami', session: onProvince, site: 'statement' }).ok, false);
 });
