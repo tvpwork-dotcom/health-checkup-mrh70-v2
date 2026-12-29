@@ -71,12 +71,13 @@ var MSAuth = (function () {
   var APPS = [['fa-google-play', 'Google Play (Android)', 'https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2'],
     ['fa-apple', 'App Store (iPhone)', 'https://apps.apple.com/app/google-authenticator/id388497605']];
   var VIEWS = {
-    login: { title: 'เข้าสู่ระบบ', go: 'เข้าสู่ระบบ', fields: email + input('password', 'รหัสผ่าน', 'type="password" maxlength="64" required autocomplete="current-password"'), links: [['register', 'ลงทะเบียน'], ['forgot', 'ลืมรหัสผ่าน']] },
+    login: { title: 'เข้าสู่ระบบ', go: 'เข้าสู่ระบบ', fields: email + input('password', 'รหัสผ่าน หรือรหัสชั่วคราวจากอีเมล', 'type="password" maxlength="64" required autocomplete="current-password"'), links: [['register', 'ลงทะเบียน'], ['forgot', 'ลืมรหัสผ่าน']] },
     register: { title: 'ลงทะเบียน', go: 'ส่งคำขอลงทะเบียน', links: [['login', 'กลับไปเข้าสู่ระบบ']],
       fields: input('first', 'ชื่อ', 'maxlength="100" required autocomplete="given-name"') + input('last', 'สกุล', 'maxlength="100" required autocomplete="family-name"') +
         input('position', 'ตำแหน่ง', 'maxlength="100" required') + input('org', 'หน่วยงาน', 'maxlength="100" required') + email + newPass('รหัสผ่าน') +
         '<div class="au-hint">ผู้ดูแลต้องอนุมัติก่อนจึงเข้าใช้ได้ ข้อมูลนี้ใช้เพื่อยืนยันสิทธิ์การเข้าใช้เท่านั้น</div>' },
-    forgot: { title: 'ลืมรหัสผ่าน', go: 'ส่งลิงก์ทางอีเมล', fields: email, links: [['login', 'กลับไปเข้าสู่ระบบ']] },
+    forgot: { title: 'ลืมรหัสผ่าน', go: 'ส่งรหัสชั่วคราวทางอีเมล', fields: email, links: [['login', 'กลับไปเข้าสู่ระบบ']] },
+    newpass: { title: 'ตั้งรหัสผ่านใหม่', go: 'บันทึกและเข้าใช้', fields: newPass('รหัสผ่านใหม่'), links: [['login', 'กลับไปเข้าสู่ระบบ']] },
     reset: { title: 'ตั้งรหัสผ่านใหม่', go: 'บันทึกรหัสผ่านใหม่', fields: newPass('รหัสผ่านใหม่'), links: [['login', 'กลับไปเข้าสู่ระบบ']] },
     change: { title: 'เปลี่ยนรหัสผ่าน', go: 'เปลี่ยนรหัสผ่าน', links: [['close', 'ปิดหน้าต่าง']],
       fields: input('oldPassword', 'รหัสผ่านเดิม', 'type="password" maxlength="64" required autocomplete="current-password"') + newPass('รหัสผ่านใหม่') },
@@ -86,7 +87,7 @@ var MSAuth = (function () {
         '<div class="au-qr"></div><div class="au-hint">สแกนไม่ได้ ให้พิมพ์รหัสตั้งค่านี้ในแอป (แบบตามเวลา)<br><code class="au-secret"></code><br><a class="au-open">หรือแตะเพื่อเปิดในแอปบนมือถือเครื่องนี้</a></div>' + CODE }
   };
 
-  var box = null, waiting = null, resetToken = '', entry = null, pending = null, optional = false;
+  var box = null, waiting = null, resetToken = '', ticket = '', entry = null, pending = null, optional = false;
   var LOGGED_IN = { change: 1 };
   var here = (me && me.src) || '';
   /** QR วาดในเครื่อง ไม่ส่งรหัสลับออกไปบริการภายนอก */
@@ -146,6 +147,8 @@ var MSAuth = (function () {
     new FormData(form).forEach(function (v, k) { q[k] = v; });
     if ('again' in q) { if (q.again !== q.password) return say('รหัสผ่านทั้งสองช่องไม่ตรงกัน'); delete q.again; }
     if (name === 'reset') q.token = resetToken;
+    if (name === 'forgot') q.mode = 'temp';
+    if (name === 'newpass') { q.action = 'newpassword'; q.ticket = ticket; }
     if ((name === 'totp' || name === 'setup') && pending) { q.action = 'login'; q.email = pending.email; q.password = pending.password; }
     if (LOGGED_IN[name]) q.session = token();
     btn.disabled = true; say('กำลังดำเนินการ…', true);
@@ -153,7 +156,9 @@ var MSAuth = (function () {
     try { r = await post(q); } catch (e) { btn.disabled = false; return say('ติดต่อระบบสมาชิกไม่ได้ กรุณาลองใหม่'); }
     btn.disabled = false;
     if (q.session && r.auth === false) { token(''); location.reload(); return; }
-    if (q.action === 'login') {
+    if (q.action === 'login' || q.action === 'newpassword') {
+      if (r.need === 'newpassword') { pending = null; ticket = r.ticket; return show('newpass', r.message, true); }
+      if (r.need === 'login') return show('login', r.message);
       var step = r.need === 'setup' ? 'setup' : r.need === 'totp' ? 'totp' : '';
       if (step) {
         if (name === step) return say(r.message, !q.code);
@@ -165,6 +170,7 @@ var MSAuth = (function () {
     }
     if (!r.ok) return say(r.message);
     if (name === 'register' || name === 'reset') { if (name === 'reset') { token(''); resetToken = ''; } return show('login', r.message, true); }
+    if (r.temp) return show('login', r.message, true);
     form.reset(); say(r.message, true);
   }
 

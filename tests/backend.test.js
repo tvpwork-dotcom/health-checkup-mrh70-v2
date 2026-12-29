@@ -239,3 +239,78 @@ test('ผู้ดูแลตั้ง 2 ชั้นทีละหลาย�
   e.state.user = 'x@test.local';
   assert.throws(() => e.ctx.apiUserTotp(['a@test.local'], ''), /ไม่มีสิทธิ์/);
 });
+
+const tempOf = (e) => e.state.mails.map((m) => (m.body.match(/รหัสผ่านชั่วคราว: (\w+)/) || [])[1]).filter(Boolean).pop();
+const askTemp = (e) => e.call({ action: 'forgot', email: 'a@test.local', mode: 'temp' });
+
+test('รหัสชั่วคราว: ตอบเหมือนกันทุกอีเมล เก็บเฉพาะ hash ต้องตั้งรหัสใหม่ก่อนได้โทเคน ใช้ได้ครั้งเดียว', () => {
+  const e = ready();
+  const old = login(e).session;
+  const known = askTemp(e);
+  assert.equal(known.temp, true);
+  assert.deepEqual(known, e.call({ action: 'forgot', email: 'none@test.local', mode: 'temp' }));
+  const temp = tempOf(e);
+  assert.match(temp, /^[A-HJ-NP-Za-km-z2-9]{12}$/);
+  assert.equal(e.ctx.goodPassword_(temp), true);
+  assert.ok(!JSON.stringify(e.sheets.USERS.data).includes(temp));
+  const need = login(e, temp);
+  assert.equal(need.need, 'newpassword');
+  assert.equal(need.session, undefined);
+  assert.equal(e.call({ action: 'newpassword', ticket: need.ticket, password: 'short' }).ok, false);
+  const done = e.call({ action: 'newpassword', ticket: need.ticket, password: 'Np123456' });
+  assert.equal(done.ok, true);
+  assert.equal(e.call({ action: 'whoami', session: done.session }).ok, true);
+  assert.equal(e.call({ action: 'whoami', session: old }).ok, false);
+  assert.equal(e.call({ action: 'newpassword', ticket: need.ticket, password: 'Ot123456' }).ok, false);
+  assert.equal(login(e, temp).ok, false);
+  assert.equal(login(e).ok, false);
+  assert.equal(login(e, 'Np123456').ok, true);
+});
+test('รหัสชั่วคราว: หมดอายุ ขอใหม่ หรือจำรหัสเดิมได้ รหัสและตั๋วเก่าใช้ไม่ได้', () => {
+  const e = ready();
+  askTemp(e);
+  const first = tempOf(e), ticket = login(e, first).ticket;
+  askTemp(e);
+  assert.equal(login(e, first).ok, false);
+  assert.equal(e.call({ action: 'newpassword', ticket, password: 'Np123456' }).need, 'login');
+  const second = tempOf(e);
+  assert.equal(login(e).ok, true); // รหัสเดิมยังใช้ได้ และยกเลิกรหัสชั่วคราว
+  assert.equal(login(e, second).ok, false);
+  askTemp(e);
+  const real = Date.now;
+  e.ctx.now_ = () => real() + 31 * 60000;
+  assert.equal(login(e, tempOf(e)).ok, false);
+});
+test('รหัสชั่วคราว: ไม่ข้าม 2 ชั้น และบัญชีปิดใช้งานเข้าไม่ได้', () => {
+  const e = ready();
+  e.ctx.apiTotpPolicy(true);
+  const setup = login(e);
+  assert.equal(e.call({ action: 'login', email: 'a@test.local', password: who.password, code: codeAt(e, setup.secret, -1) }).ok, true);
+  askTemp(e);
+  const temp = tempOf(e);
+  assert.equal(login(e, temp).need, 'totp');
+  const need = e.call({ action: 'login', email: 'a@test.local', password: temp, code: codeAt(e, setup.secret) });
+  assert.equal(need.need, 'newpassword');
+  e.ctx.apiUserAction('a@test.local', 'disable');
+  assert.equal(e.call({ action: 'newpassword', ticket: need.ticket, password: 'Np123456' }).ok, false);
+  assert.equal(login(e, temp).ok, false);
+});
+test('รหัสชั่วคราว: ผู้ดูแลส่งให้ได้ จำกัด 3 ครั้งต่อชั่วโมง คนอื่นเรียกไม่ได้', () => {
+  const e = ready();
+  const s = login(e).session;
+  e.ctx.apiUserAction('a@test.local', 'temppass');
+  assert.equal(e.call({ action: 'whoami', session: s }).ok, false);
+  assert.equal(login(e).ok, false); // รหัสเดิมถูกยกเลิก
+  assert.equal(login(e, tempOf(e)).need, 'newpassword');
+  e.ctx.apiUserAction('a@test.local', 'temppass');
+  e.ctx.apiUserAction('a@test.local', 'temppass');
+  assert.throws(() => e.ctx.apiUserAction('a@test.local', 'temppass'), /ครบจำนวน/);
+  e.state.user = 'other@test.local';
+  assert.throws(() => e.ctx.apiUserAction('a@test.local', 'temppass'), /ไม่มีสิทธิ์/);
+});
+test('รหัสชั่วคราว: ผู้ดูแลรีเซ็ตแต่ส่งอีเมลไม่ได้ รหัสเดิมยังใช้ได้', () => {
+  const e = ready();
+  e.ctx.MailApp.sendEmail = () => { throw new Error('quota'); };
+  assert.throws(() => e.ctx.apiUserAction('a@test.local', 'temppass'), /ส่งอีเมลไม่สำเร็จ/);
+  assert.equal(login(e).ok, true);
+});

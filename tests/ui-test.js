@@ -368,6 +368,14 @@ const LIBS = { 'chart.umd': 'chart.js/dist/chart.umd.js', 'datalabels': 'chartjs
   await m.page.click('#au [data-go=forgot]');
   await fill(m.page, { email: who.email });
   await said(m.page, '30 นาที');
+  const temp = gas.state.mails.map((x) => (x.body.match(/รหัสผ่านชั่วคราว: (\w+)/) || [])[1]).filter(Boolean).pop();
+  await fill(m.page, { email: who.email, password: temp });
+  await m.page.waitForSelector('#au input[name=again]');
+  await shot(m.page, 'newpassword');
+  await fill(m.page, { password: 'Tm123456', again: 'Tm123456' });
+  await m.page.waitForSelector('.ig-cum');
+  console.log('ok ลืมรหัส: รับรหัสชั่วคราวทางอีเมล แล้วถูกบังคับตั้งรหัสใหม่ก่อนเข้า');
+  gas.call({ action: 'forgot', email: who.email }); // หน้ารุ่นเก่ายังได้ลิงก์
   const reset = gas.state.mails.map((x) => (x.body.match(/#reset=(\w+)/) || [])[1]).filter(Boolean).pop();
   const r = await member(390, base + '#reset=' + reset);
   await r.page.waitForSelector('#au input[name=again]');

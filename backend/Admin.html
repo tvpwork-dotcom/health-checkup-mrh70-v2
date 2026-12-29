@@ -42,7 +42,7 @@ function show(users){
     r.insertCell().appendChild(userSites(u));
     r.insertCell().textContent=u.created_at;
     var c=r.insertCell();
-    [['unlock','ปลดล็อก','',u.blocked],['approve','อนุมัติ','',u.status!=='ACTIVE'],['disable','ปิดใช้งาน','off',u.status==='ACTIVE'],['reset2fa','รีเซ็ต 2 ชั้น','off',u.totp],['delete','ลบ','del',true]].forEach(function(a){
+    [['unlock','ปลดล็อก','',u.blocked],['approve','อนุมัติ','',u.status!=='ACTIVE'],['temppass','รีเซ็ตรหัสผ่าน','off',u.status==='ACTIVE'],['disable','ปิดใช้งาน','off',u.status==='ACTIVE'],['reset2fa','รีเซ็ต 2 ชั้น','off',u.totp],['delete','ลบ','del',true]].forEach(function(a){
       if(!a[3])return;var b=el('button',a[1]);b.className=a[2];
       b.onclick=function(){if(!confirm(a[1]+' '+u.email+' ใช่ไหม'))return;b.disabled=true;google.script.run.withFailureHandler(fail).withSuccessHandler(load).apiUserAction(u.email,a[0])};c.appendChild(b)})});
   if(users.length){box.appendChild(bar);refresh()}

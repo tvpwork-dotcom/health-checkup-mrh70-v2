@@ -22,10 +22,10 @@ function siteUrl_(site) {
   return (s && s.url) || setting_('APP_URL');
 }
 var COLS = {
-  USERS: ['email', 'first', 'last', 'position', 'org', 'status', 'salt', 'hash', 'created_at', 'approved_at', 'reset_hash', 'reset_expires', 'totp', 'totp_pending', 'totp_last', 'totp_mode', 'sites'],
+  USERS: ['email', 'first', 'last', 'position', 'org', 'status', 'salt', 'hash', 'created_at', 'approved_at', 'reset_hash', 'reset_expires', 'totp', 'totp_pending', 'totp_last', 'totp_mode', 'sites', 'temp_salt', 'temp_hash', 'temp_expires'],
   SESSIONS: ['token_hash', 'email', 'expires', 'site']
 };
-var SESSION_MS = 12 * 3600000, RESET_MS = 30 * 60000, ROUNDS = 1000;
+var SESSION_MS = 12 * 3600000, RESET_MS = 30 * 60000, TICKET_SECONDS = 600, ROUNDS = 1000;
 /* ใส่ผิดได้กี่ครั้งและต้องรอกี่นาที ผู้ดูแลปรับได้ในช่วงนี้เท่านั้น (ปิดการป้องกันไม่ได้) */
 var LOCK_MAX = { def: 5, min: 3, max: 10 }, LOCK_MINUTES = { def: 15, min: 3, max: 60 };
 var MAX_PENDING = 200, REGISTER_PER_HOUR = 30, RESET_PER_HOUR = 3, MAIL_PER_DAY = 60;
@@ -33,6 +33,9 @@ var MSG = {
   login: 'อีเมลหรือรหัสผ่านไม่ถูกต้อง หรือบัญชียังไม่ได้รับอนุมัติ',
   registered: 'รับคำขอแล้ว เมื่อผู้ดูแลอนุมัติ ระบบจะแจ้งทางอีเมล',
   forgot: 'ถ้าอีเมลนี้มีบัญชีที่ใช้งานได้ ระบบส่งลิงก์ตั้งรหัสผ่านใหม่ให้แล้ว ลิงก์ใช้ได้ 30 นาที',
+  forgotTemp: 'ถ้าอีเมลนี้มีบัญชีที่ใช้งานได้ ระบบส่งรหัสผ่านชั่วคราวให้แล้ว ใช้ได้ภายใน 30 นาที',
+  newPassword: 'กรุณาตั้งรหัสผ่านใหม่ก่อนเข้าใช้ (ถ้าหน้านี้ไม่มีช่องตั้งรหัส ให้เข้าสู่ระบบที่เว็บแม่สะเรียง Version2)',
+  badTicket: 'หมดเวลาตั้งรหัสใหม่ กรุณาเข้าสู่ระบบด้วยรหัสชั่วคราวอีกครั้ง',
   badReset: 'ลิงก์ตั้งรหัสผ่านใช้ไม่ได้หรือหมดอายุ กรุณาขอลิงก์ใหม่',
   policy: 'รหัสผ่านต้องยาว 8-64 ตัว ใช้ตัวอักษรอังกฤษและตัวเลขเท่านั้น มีตัวใหญ่อย่างน้อย 1 ตัวเล็กอย่างน้อย 1 และตัวเลขอย่างน้อย 6 ตัว',
   denied: 'บัญชีนี้ไม่ได้รับสิทธิ์ใช้เว็บไซต์นี้ กรุณาติดต่อผู้ดูแลระบบ',
@@ -90,13 +93,25 @@ function apiUsers() {
 }
 function apiUserAction(email, action) {
   requireAdmin_();
-  if (['approve', 'disable', 'delete', 'reset2fa', 'unlock'].indexOf(action) < 0) throw new Error('คำสั่งไม่ถูกต้อง');
+  if (['approve', 'disable', 'delete', 'reset2fa', 'unlock', 'temppass'].indexOf(action) < 0) throw new Error('คำสั่งไม่ถูกต้อง');
   return locked_(function () {
     var users = rows_('USERS');
     var u = users.filter(function (x) { return x.email === email; })[0];
     if (!u) throw new Error('ไม่พบผู้ใช้');
     var approving = action === 'approve' && u.status !== 'ACTIVE';
     if (action === 'unlock') { clear_('fail:' + sha_(email)); return true; }
+    if (action === 'temppass') { // ผู้ดูแลไม่เห็นรหัส ส่งเข้าอีเมลของบัญชีเท่านั้น
+      if (u.status !== 'ACTIVE') throw new Error('ส่งได้เฉพาะบัญชีที่ใช้งานได้');
+      if (bump_('reset:' + sha_(email), 3600) > RESET_PER_HOUR) throw new Error('ส่งให้บัญชีนี้ครบจำนวนต่อชั่วโมงแล้ว');
+      var site = allowed_(u, 'v2') ? 'v2' : allowed_(u, 'province') ? 'province' : 'v2';
+      if (!sendTemp_(users, u, site)) throw new Error('ส่งอีเมลไม่สำเร็จ (อาจครบเพดานรายวัน)');
+      // ผู้ดูแลรีเซ็ต: ส่งอีเมลสำเร็จแล้วจึงยกเลิกรหัสเดิมและตัดการเข้าใช้ทุกเครื่อง
+      u.hash = ''; u.reset_hash = ''; u.reset_expires = '';
+      write_('USERS', users);
+      dropSessions_(email);
+      clear_('fail:' + sha_(email));
+      return true;
+    }
     if (action === 'reset2fa') {
       clearTotp_(u);
       write_('USERS', users);
@@ -106,7 +121,7 @@ function apiUserAction(email, action) {
       return true;
     }
     if (action === 'delete') users = users.filter(function (x) { return x !== u; });
-    else { u.status = action === 'approve' ? 'ACTIVE' : 'DISABLED'; if (approving) u.approved_at = stamp_(); u.reset_hash = ''; u.reset_expires = ''; }
+    else { u.status = action === 'approve' ? 'ACTIVE' : 'DISABLED'; if (approving) u.approved_at = stamp_(); u.reset_hash = ''; u.reset_expires = ''; clearTemp_(u); }
     write_('USERS', users);
     if (action !== 'approve') dropSessions_(email);
     if (approving) mail_(email, 'บัญชีของคุณได้รับอนุมัติแล้ว', 'เข้าสู่ระบบได้ที่ ' + setting_('APP_URL'));
@@ -228,7 +243,30 @@ function same_(a, b) {
 function goodPassword_(p) {
   return typeof p === 'string' && /^[A-Za-z0-9]{8,64}$/.test(p) && /[A-Z]/.test(p) && /[a-z]/.test(p) && (p.match(/[0-9]/g) || []).length >= 6;
 }
-function setPassword_(u, password) { u.salt = random_(); u.hash = hash_(password, u.salt); }
+function setPassword_(u, password) { u.salt = random_(); u.hash = hash_(password, u.salt); clearTemp_(u); }
+
+/* ---------- รหัสผ่านชั่วคราว ---------- */
+function clearTemp_(u) { u.temp_salt = ''; u.temp_hash = ''; u.temp_expires = ''; }
+/** 12 ตัว: ตัวใหญ่ 3 ตัวเล็ก 3 ตัวเลข 6 สลับตำแหน่ง ไม่ใช้ตัวที่สับสน (0 O 1 l I) */
+function tempPassword_() {
+  var r = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, random_() + random_(), Utilities.Charset.UTF_8)
+    .concat(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, random_() + random_(), Utilities.Charset.UTF_8))
+    .map(function (b) { return b & 255; });
+  var n = 0, out = [];
+  [['ABCDEFGHJKLMNPQRSTUVWXYZ', 3], ['abcdefghijkmnpqrstuvwxyz', 3], ['23456789', 6]].forEach(function (set) {
+    for (var i = 0; i < set[1]; i++) out.push(set[0].charAt(r[n++] % set[0].length));
+  });
+  for (var i = out.length - 1; i > 0; i--) { var j = r[n++] % (i + 1), t = out[i]; out[i] = out[j]; out[j] = t; }
+  return out.join('');
+}
+/** เก็บเฉพาะ hash แล้วส่งรหัสทางอีเมล รหัสเดิมยังใช้ได้จนกว่าจะตั้งรหัสใหม่ */
+function sendTemp_(users, u, site) {
+  var password = tempPassword_();
+  u.temp_salt = random_(); u.temp_hash = hash_(password, u.temp_salt); u.temp_expires = String(now_() + RESET_MS);
+  write_('USERS', users);
+  return mail_(u.email, 'รหัสผ่านชั่วคราว', 'รหัสผ่านชั่วคราว: ' + password + '\n\nใช้ได้ภายใน 30 นาที เข้าสู่ระบบแล้วต้องตั้งรหัสผ่านใหม่ทันที\n' + siteUrl_(site) +
+    '\n\nถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร รหัสผ่านเดิมยังใช้ได้ ห้ามส่งรหัสนี้ให้ผู้อื่น');
+}
 
 /* ---------- ยืนยันตัวตน 2 ชั้น (TOTP ตาม RFC 6238: SHA-1, 6 หลัก, 30 วินาที) ---------- */
 var B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567', TOTP_STEP = 30;
@@ -421,7 +459,13 @@ var ACTIONS = {
     return locked_(function () {
       var u = rows_('USERS').filter(function (x) { return x.email === email; })[0];
       var good = same_(hash_(String(q.password || '').slice(0, 64), u ? u.salt : 'none'), u ? u.hash : '-');
-      if (!good || !u || u.status !== 'ACTIVE') { fail_(key); return no_(MSG.login); }
+      // รหัสหลักผิดคำนวณรหัสชั่วคราวเสมอ เพื่อให้เวลาตอบไม่บอกว่าบัญชีไหนขอรีเซ็ตไว้
+      var temp = false;
+      if (!good) {
+        var live = !!u && !!u.temp_hash && Number(u.temp_expires) > now_();
+        temp = same_(hash_(String(q.password || '').slice(0, 64), live ? u.temp_salt : 'none'), live ? u.temp_hash : '-');
+      }
+      if (!(good || temp) || !u || u.status !== 'ACTIVE') { fail_(key); return no_(MSG.login); }
       if (u.totp && u.totp_mode !== 'off') {
         if (!q.code) return no_(MSG.needCode, { need: 'totp' });
         if (!checkCode_(u, u.totp, q.code)) { fail_(key); return no_(MSG.badCode, { need: 'totp' }); }
@@ -438,10 +482,37 @@ var ACTIONS = {
         mail_(email, 'เปิดการยืนยันตัวตน 2 ชั้นแล้ว', 'บัญชีของคุณใช้รหัสจาก Google Authenticator แล้ว ถ้าไม่ใช่คุณ กรุณาแจ้งผู้ดูแลระบบ');
       }
       clear_(key);
+      if (temp) { // ยังไม่ออกโทเคนเข้าใช้จนกว่าจะตั้งรหัสใหม่
+        var ticket = random_();
+        CacheService.getScriptCache().put('change:' + sha_(ticket), JSON.stringify([email, u.temp_hash]), TICKET_SECONDS);
+        return no_(MSG.newPassword, { need: 'newpassword', ticket: ticket });
+      }
+      if (u.temp_hash) { // จำรหัสเดิมได้ = ยกเลิกรหัสชั่วคราว
+        clearTemp_(u);
+        write_('USERS', saveUser_(u));
+      }
       // บอกเรื่องสิทธิ์หลังยืนยันตัวตนครบแล้วเท่านั้น
       var site = siteKey_(q.site);
       if (!allowed_(u, site)) return no_(MSG.denied);
       return ok_({ session: newSession_(email, site), name: u.first + ' ' + u.last });
+    });
+  },
+  newpassword: function (q) {
+    if (!goodPassword_(q.password)) return no_(MSG.policy);
+    var key = 'change:' + sha_(String(q.ticket || ''));
+    return locked_(function () {
+      var saved = JSON.parse(CacheService.getScriptCache().get(key) || 'null');
+      var users = rows_('USERS');
+      var u = saved && users.filter(function (x) { return x.email === saved[0] && x.status === 'ACTIVE' && x.temp_hash === saved[1] && Number(x.temp_expires) > now_(); })[0];
+      if (!u) return no_(MSG.badTicket, { need: 'login' });
+      clear_(key);
+      setPassword_(u, q.password); u.reset_hash = ''; u.reset_expires = '';
+      write_('USERS', users);
+      dropSessions_(u.email);
+      mail_(u.email, 'เปลี่ยนรหัสผ่านแล้ว', 'รหัสผ่านของคุณถูกเปลี่ยน ถ้าไม่ใช่คุณ กรุณาแจ้งผู้ดูแลระบบ');
+      var site = siteKey_(q.site);
+      if (!allowed_(u, site)) return no_(MSG.denied, { need: 'login' });
+      return ok_({ session: newSession_(u.email, site), name: u.first + ' ' + u.last });
     });
   },
   enter: function (q) {
@@ -476,17 +547,20 @@ var ACTIONS = {
   forgot: function (q) {
     var email = emailOf_(q.email);
     if (!email) return no_('กรุณากรอกอีเมลให้ถูกต้อง');
-    if (bump_('reset:' + sha_(email), 3600) > RESET_PER_HOUR) return ok_({ message: MSG.forgot });
+    // หน้าเว็บรุ่นใหม่ส่ง mode=temp (รหัสชั่วคราว) หน้ารุ่นเก่าที่ยังตั้งรหัสจากรหัสชั่วคราวไม่ได้รับลิงก์เหมือนเดิม
+    var temp = q.mode === 'temp', done = temp ? { message: MSG.forgotTemp, temp: true } : { message: MSG.forgot };
+    if (bump_('reset:' + sha_(email), 3600) > RESET_PER_HOUR) return ok_(done);
     return locked_(function () {
       var users = rows_('USERS');
       var u = users.filter(function (x) { return x.email === email && x.status === 'ACTIVE'; })[0];
-      if (u) {
+      if (u && temp) sendTemp_(users, u, q.site);
+      else if (u) {
         var token = random_();
         u.reset_hash = sha_(token); u.reset_expires = String(now_() + RESET_MS);
         write_('USERS', users);
         mail_(email, 'ตั้งรหัสผ่านใหม่', 'เปิดลิงก์นี้ภายใน 30 นาทีเพื่อตั้งรหัสผ่านใหม่ (ใช้ได้ครั้งเดียว)\n' + siteUrl_(q.site) + '#reset=' + token + '\n\nถ้าคุณไม่ได้ขอ ไม่ต้องทำอะไร');
       }
-      return ok_({ message: MSG.forgot });
+      return ok_(done);
     });
   },
   reset: function (q) {
